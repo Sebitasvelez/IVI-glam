@@ -226,6 +226,30 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .svcard .chk{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
 .svcard .del{grid-column:1/-1;justify-self:end}
 .horh span{font-size:13px;color:var(--muted)}
+
+/* Caja: estado de resultados */
+.cjhero{background:#fbecec;border-radius:22px;padding:18px 20px;margin:4px 0 6px}
+.cjhero span{font-size:14px;color:var(--muted)}
+.cjhero b{display:block;font-size:clamp(36px,9vw,48px);font-weight:600;line-height:1.05;margin:2px 0 4px;color:#3a2a2e;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cjcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 24px}
+.cjcard{border:1px solid #f0d6d7;border-radius:20px;padding:4px 16px;background:#fff}
+.er{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0;border-bottom:1px solid #f6e6e7;font-size:15px}
+.cjcard>.er:last-child,.cjcard>details:last-child>summary{border-bottom:0}
+.er b{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.er small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.er.sub{padding-left:14px;color:var(--muted)}.er.sub b{font-weight:500}
+.er.tot{border-top:2px solid #3a2a2e;border-bottom:0;font-weight:600}
+.cjcard details>summary{list-style:none;cursor:pointer}.cjcard details>summary::-webkit-details-marker{display:none}
+.cjcard details>summary .lbl::after{content:"›";color:#c98a8e;display:inline-block;margin-left:8px;font-size:20px;line-height:1;transition:transform .15s}
+.cjcard details[open]>summary .lbl::after{transform:rotate(90deg)}
+.cjcard details[open]>summary{border-bottom-color:transparent}
+.dl{background:#fdf6f6;border-radius:14px;padding:4px 12px;margin-bottom:10px}
+.dl .er{font-size:14px}.dl .er:last-child{border:0}
+.dl .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cjbar{grid-column:1/-1;height:8px;border-radius:4px;background:#f6e4e4;overflow:hidden}.cjbar i{display:block;height:100%;background:#cf868c;border-radius:0 4px 4px 0}
+.cjm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;font-size:15px}
+.cjmov{margin-top:22px;border:1px solid #f0d6d7;border-radius:20px;padding:4px 16px}
+.cjmov>summary{cursor:pointer;padding:12px 0;font-weight:500;color:#b06f74}
 </style>
 </head>
 <body>
@@ -289,19 +313,15 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <button class="sq" id="mPrev" aria-label="Mes anterior">‹</button>
    <h2 id="mTitle"></h2>
    <button class="sq" id="mNext" aria-label="Mes siguiente">›</button>
-   <button class="primary" id="nuevoMov">Registrar movimiento</button>
+   <button class="primary" id="nuevoMov">+ Ingreso o gasto</button>
   </div>
-  <div class="porcob" id="porcob"></div>
-  <div id="porcobList" hidden></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="grid2">
-   <div><h3 style="margin-top:0">Movimientos del mes</h3><div id="movs"></div></div>
-   <aside>
-    <h3>Ingresos por forma de pago</h3><div id="porMetodo"></div>
-    <h3>Gastos por categoría</h3><div id="porCat"></div>
-    <h3>Servicios más vendidos</h3><div id="topServ"></div>
-   </aside>
+  <div class="cjhero" id="cjHero"></div>
+  <div class="cjcols">
+   <div><h3>Estado de resultados</h3><div class="cjcard" id="cjER"></div></div>
+   <div><h3>Lo que viene</h3><div class="cjcard" id="cjVi"></div>
+    <h3>Ingresos mes a mes</h3><div class="cjcard" id="cjMes"></div></div>
   </div>
+  <details class="cjmov" id="movBox"><summary id="movSum">Ver movimientos del mes</summary><div id="movs"></div></details>
  </section>
 
  <section id="v-ajustes" class="view" hidden>
@@ -532,27 +552,39 @@ function renderClientas(){
 /* ---------- Caja ---------- */
 function bars(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?rows.map(([k,v,x])=>`<div class="row"><span>${esc(k)}${x?` <span class="muted">${esc(x)}</span>`:''}</span><b>${money(v)}</b><div class="track"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join(''):'<p class="muted" style="margin:0">Sin datos este mes.</p>'}
 function group(arr,key){const m={};arr.forEach(x=>{const k=x[key]||'Otros';m[k]=(m[k]||0)+num(x.monto)});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+const cjOpen=new Set();
 function renderCaja(){
- const[y,mo]=month.split('-').map(Number);$('#mTitle').textContent=`Caja de ${MESES[mo-1]} ${y}`;
+ const[y,mo]=month.split('-').map(Number);$('#mTitle').textContent=`${MESES[mo-1][0].toUpperCase()+MESES[mo-1].slice(1)} ${y}`;
  const ms=S.caja.filter(m=>String(m.fecha).startsWith(month));
  const ins=ms.filter(m=>m.tipo==='ingreso'),outs=ms.filter(m=>m.tipo==='egreso');
- const ti=ins.reduce((a,m)=>a+num(m.monto),0),te=outs.reduce((a,m)=>a+num(m.monto),0);
- const done=S.citas.filter(x=>x.estado==='completada'&&String(x.fecha).startsWith(month));
- $('#kpis').innerHTML=`<div class="kpi"><span>Entradas</span><b class="pos">${money(ti)}</b></div><div class="kpi"><span>Salidas</span><b class="neg">${money(te)}</b></div><div class="kpi"><span>Ganancia</span><b>${money(ti-te)}</b></div><div class="kpi"><span>Citas atendidas</span><b>${done.length}</b></div><div class="kpi"><span>Ticket promedio</span><b>${money(done.length?done.reduce((a,x)=>a+cobrado(x),0)/done.length:0)}</b></div>`;
- const ag=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH),cf=ag.filter(x=>x.estado==='confirmada');
- const sAg=ag.reduce((a,x)=>a+saldo(x),0),sCf=cf.reduce((a,x)=>a+saldo(x),0);
- $('#porcob').innerHTML=`<button class="pc${verPC==='ag'?' on':''}" data-act="verPC" data-id="ag" aria-expanded="${verPC==='ag'}"><span>Agendado del mes</span><b>${money(sAg)}</b><small>${ag.length} cita${ag.length===1?'':'s'} por cobrar · toca para ver</small></button><div class="pc proy"><span>Ingreso esperado del mes</span><b>${money(ti+sCf)}</b><small>Ya cobrado ${money(ti)} + confirmadas ${money(sCf)}${sAg>sCf?` · con pendientes llegaría a ${money(ti+sAg)}`:''}</small></div><button class="pc${verPC==='cf'?' on':''}" data-act="verPC" data-id="cf" aria-expanded="${verPC==='cf'}"><span>Confirmadas del mes</span><b>${money(sCf)}</b><small>${cf.length} cita${cf.length===1?'':'s'} confirmada${cf.length===1?'':'s'} · toca para ver</small></button>`;
- const lst=verPC==='cf'?cf:ag;$('#porcobList').hidden=!verPC;
- $('#porcobList').innerHTML=verPC?`<div class="pclist">${lst.length?lst.map(x=>`<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)} · ${esc(ESTADOS[x.estado])}</span></div><b>${money(x.precio)}</b></div>`).join(''):'<p class="muted" style="margin:0">No hay citas en este grupo.</p>'}</div>`:'';
+ const ti=ins.reduce((a,m)=>a+num(m.monto),0),te=outs.reduce((a,m)=>a+num(m.monto),0),ut=ti-te;
+ const esHoy=today().startsWith(month),corte=esHoy?` (al día ${parse(today()).getDate()})`:'';
+ const mg=ti?Math.round(ut/ti*100):0;
+ $('#cjHero').innerHTML=`<span>Utilidad de ${MESES[mo-1]}${corte}</span><b class="${ut<0?'neg':''}">${money(ut)}</b><span>${ti?'Margen '+mg+'%':'Sin ingresos aún'}${!outs.length&&ti?' · faltan gastos por registrar':''}</span>`;
+ const gIn=group(ins,'categoria'),gOut=group(outs,'categoria');
+ const nomIn=k=>k==='Servicios'?'Servicios cobrados (saldos)':k==='Abonos'?'Abonos recibidos':k;
+ $('#cjER').innerHTML=`<div class="er"><span>Ingresos</span><b>${money(ti)}</b></div>${gIn.map(([k,v])=>`<div class="er sub"><span>${esc(nomIn(k))}</span><b>${money(v)}</b></div>`).join('')}
+  <div class="er"><span>Gastos</span><b class="neg">${te?'−':''}${money(te)}</b></div>${gOut.length?gOut.map(([k,v])=>`<div class="er sub"><span>${esc(k)}</span><b>${money(v)}</b></div>`).join(''):'<div class="er sub"><span>Aún no hay gastos registrados</span><b>$0</b></div>'}
+  <div class="er tot"><span>Utilidad</span><b class="${ut<0?'neg':''}">${money(ut)}</b></div>`;
+ const act=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH);
+ const cf=act.filter(x=>x.estado==='confirmada'),pe=act.filter(x=>x.estado==='pendiente');
+ const sCf=cf.reduce((a,x)=>a+saldo(x),0),aCf=cf.reduce((a,x)=>a+num(x.abono),0),sPe=pe.reduce((a,x)=>a+saldo(x),0);
+ const lista=l=>l.length?`<div class="dl">${l.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="er" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.cliente_nombre)}<small>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)}${num(x.abono)?' · abonó '+money(x.abono):' · sin abono'}</small></span><b>${money(saldo(x))}</b></div><div class="acts">${waBtn(c.telefono,msgRecordatorio(x),'WhatsApp')}<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button></div></div>`}).join('')}</div>`:'<div class="dl"><p class="muted" style="margin:8px 0">No hay citas en este grupo.</p></div>';
+ const det=(id,tit,sub,val,l)=>`<details data-k="${id}" ${cjOpen.has(id)?'open':''}><summary class="er"><span><span class="lbl">${tit}</span><small>${sub}</small></span><b>${money(val)}</b></summary>${lista(l)}</details>`;
+ $('#cjVi').innerHTML=det('cf','Saldos de citas confirmadas',`${cf.length} cita${cf.length===1?'':'s'} · toca para ver a quién cobrar`,sCf,cf)
+  +`<div class="er"><span>Abonos ya recibidos de esas citas<small>dinero en caja por servicios aún no hechos</small></span><b>${money(aCf)}</b></div>`
+  +`<div class="er tot"><span>Proyección de cierre<small>ingresos ${money(ti)} + saldos ${money(sCf)}</small></span><b>${money(ti+sCf)}</b></div>`
+  +(pe.length?det('pe','Pendientes sin confirmar',`${pe.length} cita${pe.length===1?'':'s'} · no se suman a la proyección`,sPe,pe):'');
+ const meses=[];for(let k=5;k>=0;k--){const d=new Date(y,mo-1-k,1),key=`${d.getFullYear()}-${pad(d.getMonth()+1)}`,v=S.caja.filter(m=>m.tipo==='ingreso'&&String(m.fecha).startsWith(key)).reduce((a,m)=>a+num(m.monto),0);if(v||key===month)meses.push([MESES[d.getMonth()][0].toUpperCase()+MESES[d.getMonth()].slice(1)+(key===month?corte:''),v])}
+ const mx=Math.max(1,...meses.map(r=>r[1]));
+ $('#cjMes').innerHTML=meses.map(([k,v])=>`<div class="cjm"><span>${esc(k)}</span><b>${money(v)}</b><div class="cjbar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join('');
  const sorted=ms.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.creado).localeCompare(String(a.creado)));
+ $('#movSum').textContent=`Ver movimientos del mes (${ms.length})`;
  let h='',last='';sorted.forEach(m=>{if(m.fecha!==last){last=m.fecha;h+=`<div class="daysep">${fLarga(m.fecha)}</div>`}
   h+=`<div class="mov"><div>${esc(m.concepto)}<small>${esc(m.categoria)} · ${esc(m.metodo)}</small></div><span class="m ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'−'}${money(m.monto)}</span><button class="sm" data-act="delMov" data-id="${esc(m.id)}" aria-label="Borrar movimiento">Borrar</button></div>`});
  $('#movs').innerHTML=h||'<div class="empty">Aún no hay movimientos este mes. Al cobrar una cita se registra sola aquí.</div>';
- $('#porMetodo').innerHTML=bars(group(ins,'metodo'));
- $('#porCat').innerHTML=bars(group(outs,'categoria'));
- const sv={};done.forEach(x=>{const k=x.servicio_nombre;sv[k]=sv[k]||[k,0,0];sv[k][1]+=cobrado(x);sv[k][2]++});
- $('#topServ').innerHTML=bars(Object.values(sv).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v,n])=>[k,v,'×'+n]));
 }
+$('#cjVi').addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.k){d.open?cjOpen.add(d.dataset.k):cjOpen.delete(d.dataset.k)}},true);
 
 /* ---------- Ajustes ---------- */
 const LINK=new URL('reservar.html',location.href).href;
@@ -689,7 +721,6 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const{act,id}=b.dataset;
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
- else if(act==='verPC'){verPC=verPC===id?'':id;renderCaja()}
  else if(act==='citaNueva')openCita();
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
