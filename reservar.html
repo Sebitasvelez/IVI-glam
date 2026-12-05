@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reserva tu cita · IVI Glam Studio</title>
+<meta name="description" content="Reserva en línea tus pestañas y cejas en IVI Glam Studio, Puyo.">
+<meta name="theme-color" content="#f6dcdb">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--panel:#fbf1f0;--ink:#2b1d21;--muted:#7a6266;--rose:#b9666a;--rose2:#f6dcdb;--gold:#a07a2c;--line:#efdcdc;--bad:#a83444}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--rose2);text-align:center;padding:calc(18px + env(safe-area-inset-top)) 16px 26px}
+header img{width:150px;height:150px;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px #b9666a33}
+header h1{font:400 clamp(40px,8vw,56px)/1 'Pinyon Script',cursive;color:var(--rose);margin:8px 0 4px}
+header h1 span{color:var(--gold)}
+header p{margin:0;color:var(--muted)}
+main{max-width:720px;margin:auto;padding:24px 16px 60px}
+h2{font:500 22px/1.2 Jost,sans-serif;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}
+h2 i{font-style:normal;color:var(--rose);font-size:15px;font-weight:600}
+[hidden]{display:none!important}
+.cat{font-size:14px;color:var(--rose);font-weight:600;margin:16px 0 8px}
+.servs{display:grid;gap:8px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:start;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:14px 16px;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+.opt b{font-weight:500}.opt span{color:var(--muted);font-size:14px}.opt strong{font-weight:600;font-size:18px;grid-row:span 2;align-self:center}
+.opt[aria-pressed=true]{border-color:var(--rose);background:var(--rose2)}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.days button{flex:none;width:66px;scroll-snap-align:start;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:8px 0;font:inherit;color:inherit;cursor:pointer;display:grid;line-height:1.2}
+.days button small{font-size:13px;color:var(--muted)}.days button b{font-size:22px;font-weight:500}
+.days button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}.days button[aria-pressed=true] small{color:#fff}
+.days button:disabled{opacity:.35;cursor:default}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.slots button{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:44px;font:500 16px Jost,sans-serif;color:inherit;cursor:pointer;font-variant-numeric:tabular-nums}
+.slots button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
+form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+input,textarea{font:16px Jost,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+.resumen{background:var(--panel);border-radius:18px;padding:16px 18px}
+.resumen b{font-weight:600}
+.cta{background:var(--rose);color:#fff;border:0;border-radius:999px;min-height:52px;font:600 17px Jost,sans-serif;cursor:pointer;width:100%}
+.cta:disabled{opacity:.5;cursor:default}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #9fd3b4;color:#2f7552;border-radius:999px;min-height:48px;padding:8px 20px;text-decoration:none;font-weight:500}
+.muted{color:var(--muted)}.err{color:var(--bad)}
+.empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:16px}
+.ok{text-align:center;padding:30px 10px}
+.ok h2{justify-content:center;font-size:26px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:0 16px 40px}
+</style>
+</head>
+<body>
+<header>
+ <img src="logo.jpg" alt="Logo de IVI Glam Studio">
+ <h1>Reserva tu cita</h1>
+ <p id="dir">Estudio de pestañas y cejas · Puyo</p>
+</header>
+<main>
+ <div id="flujo">
+  <p class="muted" id="estado">Cargando horarios…</p>
+  <section id="paso1" hidden><h2><i>1</i> Elige tu servicio</h2><div id="servs"></div></section>
+  <section id="paso2" hidden><h2><i>2</i> Elige el día</h2><div class="days" id="days"></div></section>
+  <section id="paso3" hidden><h2><i>3</i> Elige la hora</h2><div class="slots" id="slots"></div></section>
+  <section id="paso4" hidden><h2><i>4</i> Tus datos</h2>
+   <form id="fRes">
+    <div class="resumen" id="resumen"></div>
+    <label>Nombre y apellido<input name="nombre" required autocomplete="name" maxlength="80"></label>
+    <label>Celular (WhatsApp)<input name="telefono" type="tel" inputmode="tel" required autocomplete="tel" placeholder="09…"></label>
+    <label>Algo que debamos saber (opcional)<textarea name="notas" maxlength="300" placeholder="Alergias, si es tu primera vez, el estilo que te gusta…"></textarea></label>
+    <button class="cta" id="btnRes">Reservar mi cita</button>
+    <p class="err" id="err" role="alert"></p>
+   </form>
+  </section>
+ </div>
+ <section id="listo" class="ok" hidden></section>
+</main>
+<footer id="pie"></footer>
+
+<script src="supabase.js"></script>
+<script>
+{
+const sb=supabase.createClient('https://kaavjwuhzkvdexkqoaqz.supabase.co','sb_publishable_so8p7adNF6IbcdE8k4ct-w_VRtYWbJY',{auth:{persistSession:false}});
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const toMin=h=>{const[a,b]=String(h).split(':').map(Number);return a*60+(b||0)};
+const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const money=n=>{n=Number(n)||0;return '$'+(n%1?n.toFixed(2):n)};
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fLarga=s=>{const d=parse(s);return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`};
+const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10&&d[0]==='0')d='593'+d.slice(1);return d};
+let C=null,servs=[],ocup=[],sel={s:null,d:null,h:null},hoy='',ahoraMin=0;
+
+function minutosLibres(f){
+ const r=(C.horario||{})[parse(f).getDay()];if(!Array.isArray(r)||!sel.s)return[];
+ const ini=toMin(r[0]),fin=toMin(r[1]),dur=Number(sel.s.duracion)||60,paso=Number(C.intervalo)||30;
+ const limite=f===hoy?ahoraMin+(Number(C.anticipacion_horas)||0)*60:-1;
+ const tomadas=ocup.filter(o=>o.fecha===f).map(o=>[toMin(o.hora),toMin(o.hora)+(Number(o.duracion)||60)]);
+ const out=[];for(let t=ini;t+dur<=fin;t+=paso){if(t<limite)continue;if(tomadas.some(([a,b])=>t<b&&a<t+dur))continue;out.push(t)}
+ return out;
+}
+function pintarServ(){
+ const cats=[...new Set(servs.map(s=>s.categoria))];
+ $('#servs').innerHTML=cats.map(c=>`<div class="cat">${esc(c)}</div><div class="servs">${servs.filter(s=>s.categoria===c).map(s=>`<button class="opt" data-s="${esc(s.id)}" aria-pressed="${sel.s?.id===s.id}"><b>${esc(s.nombre)}</b><strong>${money(s.precio)}</strong><span>${Math.round(s.duracion)} min aprox.</span></button>`).join('')}</div>`).join('');
+}
+function pintarDias(){
+ let h='';for(let i=0;i<=(Number(C.dias_max)||30);i++){const f=addDays(hoy,i),d=parse(f),libres=minutosLibres(f).length;
+  h+=`<button data-d="${f}" aria-pressed="${sel.d===f}" ${libres?'':'disabled'} aria-label="${fLarga(f)}${libres?'':', sin horarios'}"><small>${DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0,3)}</small></button>`}
+ $('#days').innerHTML=h;
+}
+function pintarHoras(){
+ const l=minutosLibres(sel.d);
+ $('#slots').innerHTML=l.length?l.map(t=>`<button data-h="${hm(t)}" aria-pressed="${sel.h===hm(t)}">${hm(t)}</button>`).join(''):'<div class="empty" style="grid-column:1/-1">Ya no quedan horarios este día. Elige otro.</div>';
+}
+function resumen(){$('#resumen').innerHTML=`<b>${esc(sel.s.nombre)}</b> · ${money(sel.s.precio)}<br>${esc(fLarga(sel.d))} a las <b>${esc(sel.h)}</b>`}
+document.addEventListener('click',e=>{
+ const s=e.target.closest('[data-s]'),d=e.target.closest('[data-d]'),h=e.target.closest('[data-h]');
+ if(s){sel.s=servs.find(x=>x.id===s.dataset.s);sel.h=null;if(sel.d&&!minutosLibres(sel.d).length)sel.d=null;pintarServ();pintarDias();$('#paso2').hidden=false;$('#paso3').hidden=!sel.d;$('#paso4').hidden=true;if(sel.d)pintarHoras();$('#paso2').scrollIntoView({behavior:'smooth'})}
+ else if(d&&!d.disabled){sel.d=d.dataset.d;sel.h=null;pintarDias();pintarHoras();$('#paso3').hidden=false;$('#paso4').hidden=true;$('#paso3').scrollIntoView({behavior:'smooth'})}
+ else if(h){sel.h=h.dataset.h;pintarHoras();resumen();$('#paso4').hidden=false;$('#paso4').scrollIntoView({behavior:'smooth'})}
+});
+$('#fRes').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#err').textContent='';$('#btnRes').disabled=true;$('#btnRes').textContent='Reservando…';
+ const{data,error}=await sb.rpc('reservar',{p_nombre:f.nombre.value,p_telefono:f.telefono.value,p_servicio:sel.s.id,p_fecha:sel.d,p_hora:sel.h,p_notas:f.notas.value});
+ $('#btnRes').disabled=false;$('#btnRes').textContent='Reservar mi cita';
+ if(error){$('#err').textContent=error.message||'No se pudo reservar. Intenta de nuevo.';await cargarOcupado();pintarDias();pintarHoras();return}
+ const n=waNum(C.whatsapp),txt=`Hola IVI Glam 💕 acabo de reservar ${data.servicio} para el ${fLarga(data.fecha)} a las ${data.hora}. Mi nombre es ${f.nombre.value.trim()}.`;
+ $('#flujo').hidden=true;const L=$('#listo');L.hidden=false;
+ L.innerHTML=`<h2>¡Tu cita quedó reservada!</h2><p><b>${esc(data.servicio)}</b><br>${esc(fLarga(data.fecha))} a las <b>${esc(data.hora)}</b> · ${money(data.precio)}</p><p class="muted">Te escribiremos por WhatsApp para confirmarla. Si quieres, avísanos ahora:</p>${n?`<a class="btn" href="https://wa.me/${esc(n)}?text=${esc(encodeURIComponent(txt))}" target="_blank" rel="noopener">Avisar por WhatsApp</a>`:''}`;
+ L.scrollIntoView({behavior:'smooth'});
+});
+async function cargarOcupado(){const{data}=await sb.rpc('ocupado',{desde:hoy,hasta:addDays(hoy,Number(C.dias_max)||30)});ocup=data||[]}
+(async()=>{
+ try{
+  const[{data:c,error:e1},{data:s,error:e2}]=await Promise.all([sb.rpc('config_publica'),sb.from('servicios').select('id,nombre,categoria,precio,duracion').order('categoria').order('nombre')]);
+  if(e1||e2||!c)throw (e1||e2||new Error('sin datos'));
+  C=c;servs=s||[];hoy=String(c.hoy).slice(0,10);ahoraMin=toMin(String(c.hoy).slice(11,16));
+  if(c.direccion)$('#dir').textContent='Estudio de pestañas y cejas · '+c.direccion;
+  const n=waNum(c.whatsapp);if(n)$('#pie').innerHTML=`¿Dudas? Escríbenos al <a href="https://wa.me/${esc(n)}" target="_blank" rel="noopener" style="color:var(--rose)">WhatsApp ${esc(c.whatsapp)}</a>`;
+  if(!c.reservas_activas){$('#estado').textContent='Por ahora las reservas en línea están pausadas. Escríbenos por WhatsApp para agendar.';return}
+  await cargarOcupado();
+  $('#estado').hidden=true;$('#paso1').hidden=false;pintarServ();
+ }catch(err){$('#estado').textContent='No pudimos cargar los horarios. Revisa tu conexión e intenta de nuevo, o escríbenos por WhatsApp al 0984143455.'}
+})();
+}
+</script>
+</body>
+</html>
