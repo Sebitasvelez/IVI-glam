@@ -333,12 +333,14 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" id="aActivas"> Recibir reservas en línea</label>
    <label>Reservar con al menos (horas de anticipación)<input type="number" id="aAnt" min="0" max="72"></label>
    <label>Hasta cuántos días adelante<input type="number" id="aDias" min="1" max="90"></label>
-   <label>Turnos cada (minutos)<select id="aInt"><option>15</option><option>30</option><option>60</option></select></label>
+   <label>Turnos cada (si el día está libre)<select id="aTurno"><option value="60">1 hora</option><option value="90">1 h 30</option><option value="120">2 horas</option><option value="150">2 h 30</option></select></label>
+   <label>Descanso entre clientas (minutos)<input type="number" id="aDesc" min="0" max="60" step="5" inputmode="numeric"></label>
+   <label>Último turno empieza a las<input type="time" id="aUlt"></label>
    <label>WhatsApp del estudio<input id="aWa" type="tel"></label>
    <label>Dirección<input id="aDir"></label>
   </div>
   <h3>Horario de atención</h3>
-  <div class="hor horh"><span>Día</span><span>Abierto</span><span>Abre a las</span><span>Cierra a las</span></div>
+  <div class="hor horh"><span>Día</span><span>Abierto</span><span>Abre a las</span><span>Terminar hasta</span></div>
   <div id="horario"></div>
 
   <div class="bar" style="margin-top:30px"><h2>Servicios y precios</h2><button class="primary" id="nuevoServ">Agregar servicio</button></div>
@@ -596,7 +598,7 @@ const LINK=new URL('reservar.html',location.href).href;
 function renderAjustes(){
  const A=S.ajustes,ae=document.activeElement;
  $('#linkRes').textContent=LINK;$('#abrirLink').href=LINK;
- const sets=[['#aActivas','checked',!!A.reservas_activas],['#aAnt','value',A.anticipacion_horas],['#aDias','value',A.dias_max],['#aInt','value',String(A.intervalo||30)],['#aWa','value',A.whatsapp||''],['#aDir','value',A.direccion||''],['#fMeta','value',A.meta||6],['#fPremio','value',A.premio||'']];
+ const sets=[['#aActivas','checked',!!A.reservas_activas],['#aAnt','value',A.anticipacion_horas],['#aDias','value',A.dias_max],['#aTurno','value',String(A.turno_cada||120)],['#aDesc','value',A.descanso??15],['#aUlt','value',String(A.ultimo_turno||'15:30').slice(0,5)],['#aWa','value',A.whatsapp||''],['#aDir','value',A.direccion||''],['#fMeta','value',A.meta||6],['#fPremio','value',A.premio||'']];
  sets.forEach(([s,p,v])=>{const el=$(s);if(el!==ae)el[p]=v});
  const hz=$('#horario');
  if(!hz.contains(ae)){const H=A.horario||{};hz.innerHTML=[1,2,3,4,5,6,0].map(d=>{const r=Array.isArray(H[d])?H[d]:null;return `<div class="hor" data-d="${d}"><span>${DIAS[d][0].toUpperCase()+DIAS[d].slice(1)}</span><input type="checkbox" data-h="on" ${r?'checked':''} aria-label="Abierto el ${DIAS[d]}"><input type="time" data-h="a" value="${esc(r?r[0]:'09:00')}" ${r?'':'disabled'} aria-label="Abre"><input type="time" data-h="b" value="${esc(r?r[1]:'18:00')}" ${r?'':'disabled'} aria-label="Cierra"></div>`}).join('')}
@@ -748,7 +750,9 @@ $('#horario').addEventListener('change',e=>{
 $('#aActivas').addEventListener('change',e=>putAjustes({reservas_activas:e.target.checked}));
 $('#aAnt').addEventListener('change',e=>putAjustes({anticipacion_horas:Math.max(0,num(e.target.value))}));
 $('#aDias').addEventListener('change',e=>putAjustes({dias_max:Math.max(1,num(e.target.value)||30)}));
-$('#aInt').addEventListener('change',e=>putAjustes({intervalo:num(e.target.value)||30}));
+$('#aTurno').addEventListener('change',e=>putAjustes({turno_cada:num(e.target.value)||120}));
+$('#aDesc').addEventListener('change',e=>putAjustes({descanso:Math.max(0,num(e.target.value))}));
+$('#aUlt').addEventListener('change',e=>{if(e.target.value)putAjustes({ultimo_turno:e.target.value})});
 $('#aWa').addEventListener('change',e=>putAjustes({whatsapp:e.target.value.trim()}));
 $('#aDir').addEventListener('change',e=>putAjustes({direccion:e.target.value.trim()}));
 $('#fMeta').addEventListener('change',e=>putAjustes({meta:Math.max(2,num(e.target.value)||6)}));
