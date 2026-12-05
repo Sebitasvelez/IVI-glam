@@ -171,6 +171,24 @@ dialog::backdrop{background:#3a2a2e66}
 #login img{border-radius:24px;width:220px;height:auto;mix-blend-mode:multiply}
 #login .links button{color:#c27e83}
 #toast{background:#3a2a2e}
+
+.vista{display:flex;background:#fdf3f3;border-radius:999px;padding:3px}
+.vista button{border:0;background:none;min-height:38px;padding:6px 14px;color:var(--muted)}
+.vista button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:var(--soft)}
+.mes{margin-bottom:22px}
+.mtit{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font:500 20px Jost,sans-serif;margin-bottom:10px}
+.mtit span{font-size:14px;color:var(--muted)}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mdow{text-align:center;font-size:13px;color:var(--muted);padding-bottom:2px}
+.mday{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;min-height:96px;padding:6px;border:0;border-radius:16px;background:#fdf3f3;white-space:normal;text-align:start;position:relative;color:var(--ink)}
+.mday b{font-weight:500;font-size:15px}
+.mday i{font-style:normal;font-size:12px;line-height:1.3;background:#fff;border-radius:8px;padding:2px 6px;color:#a8676d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mday i.blq{color:var(--muted)}.mday i.mas{background:none;padding:0 2px;color:var(--muted)}
+.mday em{display:none}
+.mday.fuera{opacity:.4}
+.mday.hoy b{color:#c27e83;font-weight:700}
+.mday.sel{background:#e3a6aa;color:#fff}.mday.sel i{background:#ffffff33;color:#fff}.mday.sel b{color:#fff}
+@media(max-width:700px){.mday{min-height:58px;align-items:center;padding:6px 2px}.mday i{display:none}.mday em{display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:600;min-width:20px;height:20px;border-radius:10px;background:#e3a6aa;color:#fff;padding:0 5px}.mday.sel em{background:#fff;color:#c27e83}}
 </style>
 </head>
 <body>
@@ -206,9 +224,11 @@ dialog::backdrop{background:#3a2a2e66}
    <h2 id="dTitle"></h2>
    <button class="sq" id="dNext" aria-label="Día siguiente">›</button>
    <button id="dHoy">Hoy</button>
+   <div class="vista" role="group" aria-label="Vista"><button id="vSem" aria-pressed="true">Semana</button><button id="vMes" aria-pressed="false">Mes</button></div>
    <button class="primary" id="nuevaCita">Nueva cita</button>
   </div>
   <div class="week" id="week"></div>
+  <div class="mes" id="mes" hidden></div>
   <div class="grid2">
    <div><p class="sum" id="daySum"></p><div id="dayList"></div></div>
    <aside>
@@ -371,7 +391,7 @@ const ACTIVA=x=>x.estado==='pendiente'||x.estado==='confirmada';
 const OCUPA=x=>x.estado!=='cancelada'&&x.estado!=='no_asistio';
 
 const S={clientes:[],citas:[],caja:[],servicios:[],admins:[],ajustes:{meta:6,premio:'',horario:{}}};
-let view='agenda',day=today(),month=today().slice(0,7),dentro=false;
+let modoAg=(()=>{try{return localStorage.getItem('ivi-vista')==='mes'?'mes':'semana'}catch(e){return 'semana'}})(),view='agenda',day=today(),month=today().slice(0,7),dentro=false;
 
 const toastEl=$('#toast');let tt;
 function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),3000)}
@@ -410,6 +430,15 @@ function renderAgenda(){
  let w='';for(let i=0;i<7;i++){const f=addDays(mon,i),d=parse(f),n=S.citas.filter(x=>x.fecha===f&&OCUPA(x)&&x.estado!=='bloqueo').length;
   w+=`<button data-act="day" data-id="${f}" aria-current="${f===day}" class="${f===t?'hoy':''}"><small>${DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b><small>${n?n+' cita'+(n>1?'s':''):'—'}</small></button>`}
  $('#week').innerHTML=w;
+ $('#week').hidden=modoAg==='mes';$('#mes').hidden=modoAg!=='mes';
+ if(modoAg==='mes'){
+  const p=parse(day),y=p.getFullYear(),mo=p.getMonth(),first=ymd(new Date(y,mo,1)),start=addDays(first,-((new Date(y,mo,1).getDay()+6)%7));
+  const ult=new Date(y,mo+1,0).getDate(),celdas=Math.ceil(((new Date(y,mo,1).getDay()+6)%7+ult)/7)*7;
+  let g=`<div class="mtit">${MESES[mo][0].toUpperCase()+MESES[mo].slice(1)} ${y}<span>${S.citas.filter(x=>String(x.fecha).startsWith(first.slice(0,7))&&OCUPA(x)&&x.estado!=='bloqueo').length} citas en el mes</span></div><div class="mgrid">`+['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="mdow">${d}</div>`).join('');
+  for(let i=0;i<celdas;i++){const f=addDays(start,i),fuera=f.slice(0,7)!==first.slice(0,7),cs=S.citas.filter(x=>x.fecha===f&&OCUPA(x)).sort(byFH),n=cs.filter(x=>x.estado!=='bloqueo').length;
+   g+=`<button class="mday${fuera?' fuera':''}${f===t?' hoy':''}${f===day?' sel':''}" data-act="day" data-id="${f}" aria-label="${fLarga(f)}, ${n} citas"><b>${parse(f).getDate()}</b>${cs.slice(0,3).map(x=>`<i class="${x.estado==='bloqueo'?'blq':''}">${esc(hh(x.hora))} ${esc(x.estado==='bloqueo'?'Bloqueado':nombre1(x.cliente_nombre))}</i>`).join('')}${cs.length>3?`<i class="mas">+${cs.length-3} más</i>`:''}${n?`<em>${n}</em>`:''}</button>`}
+  $('#mes').innerHTML=g+'</div>';
+ }
  const list=S.citas.filter(x=>x.fecha===day).sort(byFH);
  const act=list.filter(x=>OCUPA(x)&&x.estado!=='bloqueo');
  $('#daySum').textContent=act.length?`${act.length} cita${act.length===1?'':'s'} · ${money(act.reduce((a,x)=>a+num(x.precio),0))} previstos · ${money(list.filter(x=>x.estado==='completada').reduce((a,x)=>a+num(x.pagado),0))} cobrados`:'';
@@ -606,8 +635,11 @@ $('#nuevoServ').addEventListener('click',()=>put('servicios',{nombre:'Nuevo serv
 $('#nuevaCita').addEventListener('click',()=>openCita());
 $('#nuevaClienta').addEventListener('click',()=>openCli());
 $('#nuevoMov').addEventListener('click',()=>{fM.reset();setCats();fM.fecha.value=today().startsWith(month)?today():month+'-01';dM.showModal()});
-$('#dPrev').addEventListener('click',()=>{day=addDays(day,-1);renderAgenda()});
-$('#dNext').addEventListener('click',()=>{day=addDays(day,1);renderAgenda()});
+const mover=n=>{if(modoAg==='mes'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+n,1);day=ymd(d)}else day=addDays(day,n);renderAgenda()};
+$('#dPrev').addEventListener('click',()=>mover(-1));
+$('#dNext').addEventListener('click',()=>mover(1));
+const setModo=m=>{modoAg=m;try{localStorage.setItem('ivi-vista',m)}catch(e){}$('#vSem').setAttribute('aria-pressed',m==='semana');$('#vMes').setAttribute('aria-pressed',m==='mes');renderAgenda()};
+$('#vSem').addEventListener('click',()=>setModo('semana'));$('#vMes').addEventListener('click',()=>setModo('mes'));
 $('#dHoy').addEventListener('click',()=>{day=today();renderAgenda()});
 const shiftM=n=>{const[y,m]=month.split('-').map(Number),d=new Date(y,m-1+n,1);month=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;renderCaja()};
 $('#mPrev').addEventListener('click',()=>shiftM(-1));$('#mNext').addEventListener('click',()=>shiftM(1));
