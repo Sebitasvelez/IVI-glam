@@ -339,6 +339,10 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <label>WhatsApp del estudio<input id="aWa" type="tel"></label>
    <label>Dirección<input id="aDir"></label>
   </div>
+  <h3>Mensaje para pedir el abono</h3>
+  <p class="sum">Es el texto del botón "Pedir abono" de las reservas en línea. Puedes usar {nombre}, {servicios}, {fecha}, {hora}, {abono} (50% del valor), {politicas}, {direccion} y {gps}.</p>
+  <textarea id="aMsg" rows="12" style="width:100%;max-width:560px;font:15px/1.45 Jost,sans-serif;border:1px solid #f0dcdc;border-radius:14px;padding:12px"></textarea>
+  <div style="margin-top:6px"><button class="sm" id="aMsgReset" type="button">Volver al mensaje original</button></div>
   <h3>Horario de atención</h3>
   <div class="hor horh"><span>Día</span><span>Abierto</span><span>Abre a las</span><span>Terminar hasta</span></div>
   <div id="horario"></div>
@@ -503,6 +507,24 @@ function info(c){
 }
 function stamps(v){const m=Math.max(2,num(S.ajustes.meta)||6),k=v%m;let h='<div class="stamps" aria-label="'+k+' de '+m+' sellos">';for(let i=0;i<m;i++)h+=`<i class="${i<k?'on':''}"></i>`;return h+'</div>'}
 const msgRecordatorio=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te recordamos tu cita de ${x.servicio_nombre} en IVI Glam Studio el ${fLarga(x.fecha)} a las ${hh(x.hora)}. Por favor confírmanos respondiendo este mensaje. ¡Te esperamos!`;
+const POLITICAS=new URL('politicas.jpg',location.href).href;
+const GPS='https://maps.app.goo.gl/KJRaMBZKnLLAjE9s9';
+const MSG_ABONO=`Hola {nombre} 💕 ¡Gracias por reservar en IVI Glam Studio!
+
+Recibimos tu solicitud de *{servicios}* para el *{fecha} a las {hora}* ✨
+
+Para *confirmar y apartar tu espacio* necesitamos un abono del 50%: *{abono}*. Hasta recibirlo, la cita queda pendiente y el horario puede tomarlo otra clienta.
+
+🏦 *Banco Pichincha* · Cta. de ahorros 2209933299
+Kimberlyn Ibed Villa Iñiguez · CI 1600743122
+Envíanos el comprobante por aquí 🙌
+
+📌 Nuestras políticas: {politicas}
+
+📍 {direccion}
+GPS: {gps}`;
+const abono50=x=>Math.ceil(num(x.precio)/2*2)/2;
+const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
 const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
 
 /* ---------- Agenda ---------- */
@@ -528,11 +550,11 @@ function renderAgenda(){
   return `<article class="cita st-${esc(x.estado)}"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div>
   <div><b>${esc(x.cliente_nombre)}</b><span class="chip ${esc(x.estado)}">${esc(ESTADOS[x.estado]||x.estado)}</span>${x.origen==='online'?'<span class="chip online">En línea</span>':''}
   <div class="det">${esc(x.servicio_nombre)} · ${x.estado==='completada'?'pagó '+money(cobrado(x))+(x.metodo?' ('+esc(x.metodo)+')':''):money(x.precio)+(num(x.abono)?' · abonó '+money(x.abono)+' · <b>saldo '+money(saldo(x))+'</b>':'')}</div>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div>
-  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgConfirma(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?`<button class="sm" data-act="conf" data-id="${esc(x.id)}">Marcar confirmada</button>`:''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
+  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Pedir abono por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?`<button class="sm" data-act="conf" data-id="${esc(x.id)}">Marcar confirmada</button>`:''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
   :`<div class="empty">No hay citas este día.<br><br><button class="primary" data-act="citaNueva">Agendar una cita</button></div>`;
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
- $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgConfirma(x),'WhatsApp')}<button class="sm primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button></div></div>`}).join('');
+ $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'Pedir abono')}<button class="sm" data-act="politicas" aria-label="Enviar imagen de políticas">📎 Políticas</button><button class="sm primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button></div></div>`}).join('');
  const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const mm=day.slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
@@ -598,7 +620,7 @@ const LINK='https://bit.ly/IVI-glam-citas';
 function renderAjustes(){
  const A=S.ajustes,ae=document.activeElement;
  $('#linkRes').textContent=LINK;$('#abrirLink').href=LINK;
- const sets=[['#aActivas','checked',!!A.reservas_activas],['#aAnt','value',A.anticipacion_horas],['#aDias','value',A.dias_max],['#aTurno','value',String(A.turno_cada||120)],['#aDesc','value',A.descanso??15],['#aUlt','value',String(A.ultimo_turno||'15:30').slice(0,5)],['#aWa','value',A.whatsapp||''],['#aDir','value',A.direccion||''],['#fMeta','value',A.meta||6],['#fPremio','value',A.premio||'']];
+ const sets=[['#aActivas','checked',!!A.reservas_activas],['#aAnt','value',A.anticipacion_horas],['#aDias','value',A.dias_max],['#aTurno','value',String(A.turno_cada||120)],['#aDesc','value',A.descanso??15],['#aUlt','value',String(A.ultimo_turno||'15:30').slice(0,5)],['#aWa','value',A.whatsapp||''],['#aDir','value',A.direccion||''],['#fMeta','value',A.meta||6],['#fPremio','value',A.premio||''],['#aMsg','value',A.msg_abono||MSG_ABONO]];
  sets.forEach(([s,p,v])=>{const el=$(s);if(el!==ae)el[p]=v});
  const hz=$('#horario');
  if(!hz.contains(ae)){const H=A.horario||{};hz.innerHTML=[1,2,3,4,5,6,0].map(d=>{const r=Array.isArray(H[d])?H[d]:null;return `<div class="hor" data-d="${d}"><span>${DIAS[d][0].toUpperCase()+DIAS[d].slice(1)}</span><input type="checkbox" data-h="on" ${r?'checked':''} aria-label="Abierto el ${DIAS[d]}"><input type="time" data-h="a" value="${esc(r?r[0]:'09:00')}" ${r?'':'disabled'} aria-label="Abre"><input type="time" data-h="b" value="${esc(r?r[1]:'18:00')}" ${r?'':'disabled'} aria-label="Cierra"></div>`}).join('')}
@@ -728,6 +750,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const{act,id}=b.dataset;
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
+ else if(act==='politicas')compartirPoliticas();
  else if(act==='citaNueva')openCita();
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
@@ -756,6 +779,8 @@ $('#aUlt').addEventListener('change',e=>{if(e.target.value)putAjustes({ultimo_tu
 $('#aWa').addEventListener('change',e=>putAjustes({whatsapp:e.target.value.trim()}));
 $('#aDir').addEventListener('change',e=>putAjustes({direccion:e.target.value.trim()}));
 $('#fMeta').addEventListener('change',e=>putAjustes({meta:Math.max(2,num(e.target.value)||6)}));
+$('#aMsg').addEventListener('change',e=>{const v=e.target.value.trim();putAjustes({msg_abono:v&&v!==MSG_ABONO.trim()?v:null})});
+$('#aMsgReset').addEventListener('click',()=>putAjustes({msg_abono:null}));
 $('#fPremio').addEventListener('change',e=>putAjustes({premio:e.target.value.trim()}));
 $('#copiarLink').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(LINK);toast('Link copiado')}catch(e){toast('Mantén presionado el link para copiarlo')}});
 $('#fEquipo').addEventListener('submit',async e=>{e.preventDefault();const em=e.target.email.value.trim().toLowerCase();if(!em)return;
@@ -799,6 +824,11 @@ function escuchar(){
 }
 document.addEventListener('visibilitychange',()=>{if(dentro&&document.visibilityState==='visible')cargar()});
 
+async function compartirPoliticas(){
+ try{const r=await fetch('politicas.jpg'),f=new File([await r.blob()],'politicas-ivi-glam.jpg',{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+ window.open('politicas.jpg','_blank');toast('Mantén presionada la imagen para guardarla o compartirla');
+}
 /* ---------- Notificaciones ---------- */
 const VAPID='BL0_QXgHtLMg-ESEbpMoy3vtpK9EdFbCWYpLO808qDCIOXgTWo3My53wE7Urnd-beVGXu_zZKyXd8Wh6leWl0a8';
 const msgYaCasi=x=>{const sl=saldo(x);return `Hola ${nombre1(x.cliente_nombre)} 💕 te esperamos hoy a las ${hh(x.hora)} para tu cita de ${x.servicio_nombre} en IVI Glam Studio${S.ajustes.direccion?' ('+S.ajustes.direccion+')':''}.${sl?' El saldo a cancelar es '+money(sl)+'.':''} ¡Nos vemos en un ratito! ✨`};
@@ -838,7 +868,7 @@ function abrirAviso(id,wa){
  $('#avT').textContent=pend&&x.origen==='online'?'Nueva reserva en línea':wa?'Cita en 30 minutos':'Cita';
  $('#avInfo').textContent=`${x.cliente_nombre} · ${fLarga(x.fecha)} a las ${hh(x.hora)}`;
  $('#avCalc').innerHTML=`<div class="mini">Servicio<b>${esc(x.servicio_nombre||'')}</b></div><div class="mini">Valor<b>${money(x.precio)}</b></div>${num(x.abono)?`<div class="mini">Abonó<b class="pos">${money(x.abono)}</b></div>`:''}<div class="mini"><strong>Saldo</strong><b>${money(sl)}</b></div>${c.telefono?'':'<p class="warn">Esta clienta no tiene teléfono guardado. Agrégalo en su ficha para poder escribirle.</p>'}`;
- const w=waBtn(c.telefono,pend&&x.origen==='online'?msgConfirma(x):wa?msgYaCasi(x):msgRecordatorio(x),pend&&x.origen==='online'?'Escribirle por WhatsApp':'Recordarle por WhatsApp');
+ const w=waBtn(c.telefono,pend&&x.origen==='online'?msgAbono(x):wa?msgYaCasi(x):msgRecordatorio(x),pend&&x.origen==='online'?'Escribirle por WhatsApp':'Recordarle por WhatsApp');
  $('#avActs').innerHTML=`<button value="x">Cerrar</button>${pend?`<button type="button" class="primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button>`:''}${w.replace('btn sm wa','btn wa primary')}`;
  dA.showModal();
 }
