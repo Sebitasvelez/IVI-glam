@@ -248,7 +248,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .dl .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .cjbar{grid-column:1/-1;height:8px;border-radius:4px;background:#f6e4e4;overflow:hidden}.cjbar i{display:block;height:100%;background:#cf868c;border-radius:0 4px 4px 0}
 .cjm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;font-size:15px}
-.cjmov{margin-top:22px;border:1px solid #f0d6d7;border-radius:20px;padding:4px 16px}
+.cjmov{margin-top:12px;border:1px solid #f0d6d7;border-radius:20px;padding:4px 16px}
 .cjmov>summary{cursor:pointer;padding:12px 0;font-weight:500;color:#b06f74}
 </style>
 </head>
@@ -321,6 +321,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <div><h3>Lo que viene</h3><div class="cjcard" id="cjVi"></div>
     <h3>Ingresos mes a mes</h3><div class="cjcard" id="cjMes"></div></div>
   </div>
+  <details class="cjmov" id="topBox"><summary>Servicios que más dejan</summary><div id="topServ"></div></details>
   <details class="cjmov" id="movBox"><summary id="movSum">Ver movimientos del mes</summary><div id="movs"></div></details>
  </section>
 
@@ -569,7 +570,7 @@ function renderCaja(){
  const act=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH);
  const cf=act.filter(x=>x.estado==='confirmada'),pe=act.filter(x=>x.estado==='pendiente');
  const sCf=cf.reduce((a,x)=>a+saldo(x),0),aCf=cf.reduce((a,x)=>a+num(x.abono),0),sPe=pe.reduce((a,x)=>a+saldo(x),0);
- const lista=l=>l.length?`<div class="dl">${l.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="er" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.cliente_nombre)}<small>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)}${num(x.abono)?' · abonó '+money(x.abono):' · sin abono'}</small></span><b>${money(saldo(x))}</b></div><div class="acts">${waBtn(c.telefono,msgRecordatorio(x),'WhatsApp')}<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button></div></div>`}).join('')}</div>`:'<div class="dl"><p class="muted" style="margin:8px 0">No hay citas en este grupo.</p></div>';
+ const lista=l=>l.length?`<div class="dl">${l.map(x=>{return `<div class="er" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.cliente_nombre)}<small>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)}${num(x.abono)?' · abonó '+money(x.abono):' · sin abono'}</small></span><b>${money(saldo(x))}</b></div><div class="acts"><button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button></div></div>`}).join('')}</div>`:'<div class="dl"><p class="muted" style="margin:8px 0">No hay citas en este grupo.</p></div>';
  const det=(id,tit,sub,val,l)=>`<details data-k="${id}" ${cjOpen.has(id)?'open':''}><summary class="er"><span><span class="lbl">${tit}</span><small>${sub}</small></span><b>${money(val)}</b></summary>${lista(l)}</details>`;
  $('#cjVi').innerHTML=det('cf','Saldos de citas confirmadas',`${cf.length} cita${cf.length===1?'':'s'} · toca para ver a quién cobrar`,sCf,cf)
   +`<div class="er"><span>Abonos ya recibidos de esas citas<small>dinero en caja por servicios aún no hechos</small></span><b>${money(aCf)}</b></div>`
@@ -582,6 +583,10 @@ function renderCaja(){
  $('#movSum').textContent=`Ver movimientos del mes (${ms.length})`;
  let h='',last='';sorted.forEach(m=>{if(m.fecha!==last){last=m.fecha;h+=`<div class="daysep">${fLarga(m.fecha)}</div>`}
   h+=`<div class="mov"><div>${esc(m.concepto)}<small>${esc(m.categoria)} · ${esc(m.metodo)}</small></div><span class="m ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'−'}${money(m.monto)}</span><button class="sm" data-act="delMov" data-id="${esc(m.id)}" aria-label="Borrar movimiento">Borrar</button></div>`});
+ const done=S.citas.filter(x=>x.estado==='completada'&&String(x.fecha).startsWith(month)),sv={};
+ done.forEach(x=>{const k=x.servicio_nombre||'Sin servicio';sv[k]=sv[k]||[k,0,0];sv[k][1]+=cobrado(x);sv[k][2]++});
+ const tops=Object.values(sv).sort((a,b)=>b[1]-a[1]).slice(0,8),tmx=Math.max(1,...tops.map(r=>r[1]));
+ $('#topServ').innerHTML=tops.length?tops.map(([k,v,n])=>`<div class="cjm"><span>${esc(k)} <span class="muted">×${n}</span></span><b>${money(v)}</b><div class="cjbar"><i style="width:${(v/tmx*100).toFixed(1)}%"></i></div></div>`).join('')+`<p class="muted" style="font-size:13px;margin:4px 0 12px">${done.length} cita${done.length===1?'':'s'} atendida${done.length===1?'':'s'} · ticket promedio ${money(done.length?done.reduce((a,x)=>a+cobrado(x),0)/done.length:0)}</p>`:'<p class="muted" style="margin:4px 0 12px">Aún no hay citas atendidas este mes.</p>';
  $('#movs').innerHTML=h||'<div class="empty">Aún no hay movimientos este mes. Al cobrar una cita se registra sola aquí.</div>';
 }
 $('#cjVi').addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.k){d.open?cjOpen.add(d.dataset.k):cjOpen.delete(d.dataset.k)}},true);
