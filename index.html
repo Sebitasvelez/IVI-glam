@@ -196,6 +196,7 @@ dialog::backdrop{background:#3a2a2e66}
 .pc b{font-size:clamp(26px,3.4vw,34px);font-weight:500;color:#b8955a;font-variant-numeric:tabular-nums}
 .pc small{font-size:13px;color:#c27e83}
 .pc.on{background:#fbecec;border-color:#e3a6aa}
+.pc.proy{background:linear-gradient(135deg,#fbecec,#fdf6ea);border-color:#ecd3b0}.pc.proy b{color:#3a2a2e}
 .pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 </style>
 </head>
@@ -495,7 +496,7 @@ function renderCaja(){
  $('#kpis').innerHTML=`<div class="kpi"><span>Entradas</span><b class="pos">${money(ti)}</b></div><div class="kpi"><span>Salidas</span><b class="neg">${money(te)}</b></div><div class="kpi"><span>Ganancia</span><b>${money(ti-te)}</b></div><div class="kpi"><span>Citas atendidas</span><b>${done.length}</b></div><div class="kpi"><span>Ticket promedio</span><b>${money(done.length?done.reduce((a,x)=>a+num(x.pagado),0)/done.length:0)}</b></div>`;
  const ag=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH),cf=ag.filter(x=>x.estado==='confirmada');
  const sAg=ag.reduce((a,x)=>a+num(x.precio),0),sCf=cf.reduce((a,x)=>a+num(x.precio),0);
- $('#porcob').innerHTML=`<button class="pc${verPC==='ag'?' on':''}" data-act="verPC" data-id="ag" aria-expanded="${verPC==='ag'}"><span>Agendado del mes</span><b>${money(sAg)}</b><small>${ag.length} cita${ag.length===1?'':'s'} por cobrar · toca para ver</small></button><button class="pc${verPC==='cf'?' on':''}" data-act="verPC" data-id="cf" aria-expanded="${verPC==='cf'}"><span>Confirmadas del mes</span><b>${money(sCf)}</b><small>${cf.length} cita${cf.length===1?'':'s'} confirmada${cf.length===1?'':'s'} · toca para ver</small></button>`;
+ $('#porcob').innerHTML=`<button class="pc${verPC==='ag'?' on':''}" data-act="verPC" data-id="ag" aria-expanded="${verPC==='ag'}"><span>Agendado del mes</span><b>${money(sAg)}</b><small>${ag.length} cita${ag.length===1?'':'s'} por cobrar · toca para ver</small></button><div class="pc proy"><span>Ingreso esperado del mes</span><b>${money(ti+sCf)}</b><small>Ya cobrado ${money(ti)} + confirmadas ${money(sCf)}${sAg>sCf?` · con pendientes llegaría a ${money(ti+sAg)}`:''}</small></div><button class="pc${verPC==='cf'?' on':''}" data-act="verPC" data-id="cf" aria-expanded="${verPC==='cf'}"><span>Confirmadas del mes</span><b>${money(sCf)}</b><small>${cf.length} cita${cf.length===1?'':'s'} confirmada${cf.length===1?'':'s'} · toca para ver</small></button>`;
  const lst=verPC==='cf'?cf:ag;$('#porcobList').hidden=!verPC;
  $('#porcobList').innerHTML=verPC?`<div class="pclist">${lst.length?lst.map(x=>`<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)} · ${esc(ESTADOS[x.estado])}</span></div><b>${money(x.precio)}</b></div>`).join(''):'<p class="muted" style="margin:0">No hay citas en este grupo.</p>'}</div>`:'';
  const sorted=ms.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.creado).localeCompare(String(a.creado)));
