@@ -218,6 +218,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .onbox h3 b{background:#b8955a;color:#fff;border-radius:99px;padding:0 9px;font-size:13px}
 .onbox .mini{border-color:#f3e6d2}
 @media(prefers-reduced-motion:reduce){.calbox summary i{transition:none}}
+.calc{background:#fdf3f3;border-radius:16px;padding:6px 14px}.calc strong{font-weight:600}
 </style>
 </head>
 <body>
@@ -358,8 +359,11 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 <dialog id="dlgCobro"><form id="fCobro">
  <h2>Cobrar cita</h2>
  <p class="muted" id="cobroInfo" style="margin:0"></p>
+ <label>Servicio que se hizo<select name="serv1"></select></label>
+ <label>Otro servicio adicional (opcional)<select name="serv2"></select></label>
+ <div class="calc" id="cobroCalc"></div>
  <div class="two">
-  <label>Monto cobrado $<input name="monto" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+  <label>Monto a cobrar ahora $<input name="monto" type="number" step="0.01" min="0" inputmode="decimal" required></label>
   <label>Forma de pago<select name="metodo"></select></label>
  </div>
  <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Cobrar y registrar en caja</button></div>
@@ -595,10 +599,27 @@ fC.addEventListener('submit',async e=>{e.preventDefault();
 
 const dP=$('#dlgCobro'),fP=$('#fCobro');let cobroCita=null;
 fP.metodo.innerHTML=METODOS.map(m=>`<option>${m}</option>`).join('');fC.abono_metodo.innerHTML=METODOS.map(m=>`<option ${m==='Transferencia'?'selected':''}>${m}</option>`).join('');
-function openCobro(x){cobroCita=x;$('#cobroInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)}`;fP.monto.value=saldo(x);if(num(x.abono))$('#cobroInfo').textContent+=` · Abonó ${money(x.abono)}, falta ${money(saldo(x))}`;dP.showModal()}
+let cobroTotal=0,cobroCambio=false;
+function servOpts(sel,cur,vacio){sel.innerHTML=(vacio?'<option value="">— Ninguno —</option>':'')+S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${money(s.precio)}</option>`).join('')}
+function calcCobro(){
+ const x=cobroCita,s1=serv(fP.serv1.value),s2=serv(fP.serv2.value);
+ cobroTotal=cobroCambio?num(s1?.precio)+num(s2?.precio):num(x.precio);
+ const ab=num(x.abono),sal=Math.max(0,cobroTotal-ab),favor=Math.max(0,ab-cobroTotal);
+ $('#cobroCalc').innerHTML=`<div class="mini">Valor del servicio${cobroCambio&&x.servicio_nombre?` <span>(agendado: ${esc(x.servicio_nombre)} ${money(x.precio)})</span>`:''}<b>${money(cobroTotal)}</b></div>${ab?`<div class="mini">Abono ya recibido<b class="pos">− ${money(ab)}</b></div>`:''}<div class="mini"><strong>Saldo a cobrar</strong><b>${money(sal)}</b></div>${favor?`<p class="warn">El abono supera el nuevo servicio: quedan ${money(favor)} a favor de la clienta. Anótalo en su ficha o devuélvelo.</p>`:''}`;
+ fP.monto.value=sal;
+}
+function openCobro(x){cobroCita=x;cobroCambio=false;$('#cobroInfo').textContent=`${x.cliente_nombre} · ${fLarga(x.fecha)}`;
+ servOpts(fP.serv1,x.servicio_id,false);if(!x.servicio_id)fP.serv1.insertAdjacentHTML('afterbegin',`<option value="" selected>${esc(x.servicio_nombre||'Servicio agendado')} · ${money(x.precio)}</option>`);
+ servOpts(fP.serv2,'',true);calcCobro();dP.showModal()}
+fP.serv1.addEventListener('change',()=>{cobroCambio=true;calcCobro()});
+fP.serv2.addEventListener('change',()=>{cobroCambio=true;calcCobro()});
 fP.addEventListener('submit',async e=>{e.preventDefault();const x=cobroCita,m=num(fP.monto.value),met=fP.metodo.value;dP.close();
- const r=await put('citas',{...x,estado:'completada',pagado:m,metodo:met});if(!r)return;
- if(m>0)await put('caja',{tipo:'ingreso',monto:m,concepto:`${x.servicio_nombre} · ${x.cliente_nombre}`,categoria:'Servicios',metodo:met,fecha:x.fecha,cita_id:x.id});
+ const s1=serv(fP.serv1.value),s2=serv(fP.serv2.value);
+ const nombreS=cobroCambio?[s1?.nombre||x.servicio_nombre,s2?.nombre].filter(Boolean).join(' + '):x.servicio_nombre;
+ const cambio=cobroCambio&&nombreS!==x.servicio_nombre;
+ const nota=cambio?[x.notas,`Agendó: ${x.servicio_nombre} (${money(x.precio)}); se hizo: ${nombreS}`].filter(Boolean).join(' · '):x.notas;
+ const r=await put('citas',{...x,estado:'completada',servicio_id:cobroCambio?(s1?.id||x.servicio_id):x.servicio_id,servicio_nombre:nombreS,precio:cobroTotal,pagado:m,metodo:met,notas:nota||null});if(!r)return;
+ if(m>0)await put('caja',{tipo:'ingreso',monto:m,concepto:`${nombreS} · ${x.cliente_nombre}`,categoria:'Servicios',metodo:met,fecha:x.fecha,cita_id:x.id});
  const c=cli(x.cliente_id),v=c?info(c).visitas:0,meta=Math.max(2,num(S.ajustes.meta)||6);
  toast(c&&v>0&&v%meta===0?`¡${nombre1(c.nombre)} completó su tarjeta! Premio: ${S.ajustes.premio||'a definir'}`:'Cobro registrado en caja');
 });
