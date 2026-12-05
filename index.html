@@ -201,6 +201,9 @@ dialog::backdrop{background:#3a2a2e66}
 .pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.amenu{position:relative;display:inline-block}.amenu>summary{list-style:none;cursor:pointer}.amenu>summary::-webkit-details-marker{display:none}
+.amenu-l{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid #f0d6d7;border-radius:16px;padding:6px;display:grid;gap:6px;min-width:170px;box-shadow:0 12px 30px #cf868c33}
+.amenu-l button{justify-content:flex-start;width:100%}
 .calbox{background:#fdf3f3;border-radius:22px;margin-bottom:18px}
 .calbox summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;cursor:pointer;font-weight:500;font-size:17px;min-height:56px}
 .calbox summary::-webkit-details-marker{display:none}
@@ -396,6 +399,24 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
  <div class="dfoot"><button type="button" class="left" id="citaDel" data-act="delCita">Borrar</button><button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></div>
 </form></dialog>
 
+<dialog id="dlgAbono"><form id="fAbono">
+ <h2>Confirmar cita</h2>
+ <p class="muted" id="abInfo" style="margin:0"></p>
+ <div class="two">
+  <label>Abono recibido $<input name="monto" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+  <label>Forma de pago<select name="metodo"></select></label>
+ </div>
+ <p class="muted" id="abNota" style="margin:0;font-size:14px"></p>
+ <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Confirmar y registrar abono</button></div>
+</form></dialog>
+
+<dialog id="dlgDesc"><form method="dialog">
+ <h2>Reserva descartada</h2>
+ <p id="descInfo" style="margin:0"></p>
+ <p class="muted" style="margin:0;font-size:14px">El turno ya quedó libre en la agenda y en el link de reservas.</p>
+ <div class="dfoot" id="descActs"></div>
+</form></dialog>
+
 <dialog id="dlgAviso"><form method="dialog">
  <h2 id="avT">Cita</h2>
  <p class="muted" id="avInfo" style="margin:0"></p>
@@ -529,6 +550,8 @@ Envíanos el comprobante por aquí 🙌
 GPS: {gps}`;
 const abono50=x=>Math.ceil(num(x.precio)/2*2)/2;
 const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
+const menuAbono=x=>`<details class="amenu"><summary class="btn sm primary">Abono ▾</summary><div class="amenu-l"><button type="button" class="sm" data-act="confAbono" data-id="${esc(x.id)}">✅ Confirmar</button><button type="button" class="sm del" data-act="descartar" data-id="${esc(x.id)}">❌ Descartar</button></div></details>`;
+const msgLiberada=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Como no recibimos el abono, liberamos tu reserva de ${x.servicio_nombre} del ${fLarga(x.fecha)} a las ${hh(x.hora)}. Si aún quieres tu cita, puedes agendar de nuevo aquí: https://bit.ly/IVI-glam-citas ✨`;
 const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
 
 /* ---------- Agenda ---------- */
@@ -554,11 +577,11 @@ function renderAgenda(){
   return `<article class="cita st-${esc(x.estado)}"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div>
   <div><b>${esc(x.cliente_nombre)}</b><span class="chip ${esc(x.estado)}">${esc(ESTADOS[x.estado]||x.estado)}</span>${x.origen==='online'?'<span class="chip online">En línea</span>':''}
   <div class="det">${esc(x.servicio_nombre)} · ${x.estado==='completada'?'pagó '+money(cobrado(x))+(x.metodo?' ('+esc(x.metodo)+')':''):money(x.precio)+(num(x.abono)?' · abonó '+money(x.abono)+' · <b>saldo '+money(saldo(x))+'</b>':'')}</div>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div>
-  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?`<button class="sm" data-act="conf" data-id="${esc(x.id)}">Marcar confirmada</button>`:''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
+  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?menuAbono(x):''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
   :`<div class="empty">No hay citas este día.<br><br><button class="primary" data-act="citaNueva">Agendar una cita</button></div>`;
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
- $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}<button class="sm primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button></div></div>`}).join('');
+ $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}${menuAbono(x)}</div></div>`}).join('');
  const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const mm=day.slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
@@ -755,6 +778,11 @@ document.addEventListener('click',async e=>{
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
+ else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('details')?.removeAttribute('open');if(x)openAbono(x)}
+ else if(act==='descartar'){if(armed(b)){const x=S.citas.find(x=>x.id===id);if(!x)return;
+  const r=await put('citas',{...x,estado:'cancelada',notas:[x.notas,'Descartada: no pagó abono'].filter(Boolean).join(' · ')});if(!r)return;
+  const c=cli(x.cliente_id)||{};$('#descInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;
+  const w=waBtn(c.telefono,msgLiberada(x),'Avisarle por WhatsApp');$('#descActs').innerHTML=`<button value="x">Cerrar</button>${w.replace('btn sm wa','btn wa primary')}`;dD.showModal()}}
  else if(act==='citaNueva')openCita();
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
@@ -833,6 +861,16 @@ async function compartirPoliticas(){
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
  window.open('politicas.jpg','_blank');toast('Mantén presionada la imagen para guardarla o compartirla');
 }
+const dAb=$('#dlgAbono'),fAb=$('#fAbono'),dD=$('#dlgDesc');let abCita=null;
+fAb.metodo.innerHTML=METODOS.map(m=>`<option ${m==='Transferencia'?'selected':''}>${m}</option>`).join('');
+function openAbono(x){abCita=x;$('#dlgAviso').open&&$('#dlgAviso').close();const ya=num(x.abono),sug=Math.max(0,abono50(x)-ya);
+ $('#abInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)} · ${money(x.precio)}`;
+ fAb.monto.value=sug;$('#abNota').textContent=ya?`Ya tenía ${money(ya)} abonado. Pon 0 si no recibiste más.`:`Sugerido: 50% del valor (${money(abono50(x))}).`;dAb.showModal()}
+fAb.addEventListener('submit',async e=>{e.preventDefault();const x=abCita,m=num(fAb.monto.value),met=fAb.metodo.value;dAb.close();
+ const r=await put('citas',{...x,estado:'confirmada',abono:num(x.abono)+m});if(!r)return;
+ if(m>0)await put('caja',{tipo:'ingreso',monto:m,concepto:`Abono · ${r.servicio_nombre} · ${r.cliente_nombre}`,categoria:'Abonos',metodo:met,fecha:today(),cita_id:r.id});
+ toast(m>0?`Cita confirmada · abono de ${money(m)} en caja`:'Cita confirmada')});
+$('#descActs').addEventListener('click',e=>{if(e.target.closest('a'))setTimeout(()=>dD.close(),60)});
 /* ---------- Notificaciones ---------- */
 const VAPID='BL0_QXgHtLMg-ESEbpMoy3vtpK9EdFbCWYpLO808qDCIOXgTWo3My53wE7Urnd-beVGXu_zZKyXd8Wh6leWl0a8';
 const msgYaCasi=x=>{const sl=saldo(x);return `Hola ${nombre1(x.cliente_nombre)} 💕 te esperamos hoy a las ${hh(x.hora)} para tu cita de ${x.servicio_nombre} en IVI Glam Studio${S.ajustes.direccion?' ('+S.ajustes.direccion+')':''}.${sl?' El saldo a cancelar es '+money(sl)+'.':''} ¡Nos vemos en un ratito! ✨`};
@@ -873,7 +911,7 @@ function abrirAviso(id,wa){
  $('#avInfo').textContent=`${x.cliente_nombre} · ${fLarga(x.fecha)} a las ${hh(x.hora)}`;
  $('#avCalc').innerHTML=`<div class="mini">Servicio<b>${esc(x.servicio_nombre||'')}</b></div><div class="mini">Valor<b>${money(x.precio)}</b></div>${num(x.abono)?`<div class="mini">Abonó<b class="pos">${money(x.abono)}</b></div>`:''}<div class="mini"><strong>Saldo</strong><b>${money(sl)}</b></div>${c.telefono?'':'<p class="warn">Esta clienta no tiene teléfono guardado. Agrégalo en su ficha para poder escribirle.</p>'}`;
  const w=waBtn(c.telefono,pend&&x.origen==='online'?msgAbono(x):wa?msgYaCasi(x):msgRecordatorio(x),pend&&x.origen==='online'?'Escribirle por WhatsApp':'Recordarle por WhatsApp');
- $('#avActs').innerHTML=`<button value="x">Cerrar</button>${pend?`<button type="button" class="primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button>`:''}${w.replace('btn sm wa','btn wa primary')}`;
+ $('#avActs').innerHTML=`<button value="x">Cerrar</button>${pend?`<button type="button" class="primary" data-act="confAbono" data-id="${esc(x.id)}">Confirmar con abono</button>`:''}${w.replace('btn sm wa','btn wa primary')}`;
  dA.showModal();
 }
 $('#avActs').addEventListener('click',e=>{if(e.target.closest('a,[data-act]'))setTimeout(()=>dA.close(),60)});
