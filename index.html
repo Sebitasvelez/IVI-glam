@@ -189,6 +189,14 @@ dialog::backdrop{background:#3a2a2e66}
 .mday.hoy b{color:#c27e83;font-weight:700}
 .mday.sel{background:#e3a6aa;color:#fff}.mday.sel i{background:#ffffff33;color:#fff}.mday.sel b{color:#fff}
 @media(max-width:700px){.mday{min-height:58px;align-items:center;padding:6px 2px}.mday i{display:none}.mday em{display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:600;min-width:20px;height:20px;border-radius:10px;background:#e3a6aa;color:#fff;padding:0 5px}.mday.sel em{background:#fff;color:#c27e83}}
+
+.porcob{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+.pc{display:grid;gap:2px;text-align:start;white-space:normal;border:1px solid #f0d6d7;border-radius:22px;padding:16px 18px;background:#fff;box-shadow:var(--soft);color:var(--ink)}
+.pc span{font-size:14px;color:var(--muted)}
+.pc b{font-size:clamp(26px,3.4vw,34px);font-weight:500;color:#b8955a;font-variant-numeric:tabular-nums}
+.pc small{font-size:13px;color:#c27e83}
+.pc.on{background:#fbecec;border-color:#e3a6aa}
+.pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -254,6 +262,8 @@ dialog::backdrop{background:#3a2a2e66}
    <button class="sq" id="mNext" aria-label="Mes siguiente">›</button>
    <button class="primary" id="nuevoMov">Registrar movimiento</button>
   </div>
+  <div class="porcob" id="porcob"></div>
+  <div id="porcobList" hidden></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
    <div><h3 style="margin-top:0">Movimientos del mes</h3><div id="movs"></div></div>
@@ -391,7 +401,7 @@ const ACTIVA=x=>x.estado==='pendiente'||x.estado==='confirmada';
 const OCUPA=x=>x.estado!=='cancelada'&&x.estado!=='no_asistio';
 
 const S={clientes:[],citas:[],caja:[],servicios:[],admins:[],ajustes:{meta:6,premio:'',horario:{}}};
-let modoAg=(()=>{try{return localStorage.getItem('ivi-vista')==='mes'?'mes':'semana'}catch(e){return 'semana'}})(),view='agenda',day=today(),month=today().slice(0,7),dentro=false;
+let verPC='',modoAg=(()=>{try{return localStorage.getItem('ivi-vista')==='mes'?'mes':'semana'}catch(e){return 'semana'}})(),view='agenda',day=today(),month=today().slice(0,7),dentro=false;
 
 const toastEl=$('#toast');let tt;
 function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),3000)}
@@ -483,6 +493,11 @@ function renderCaja(){
  const ti=ins.reduce((a,m)=>a+num(m.monto),0),te=outs.reduce((a,m)=>a+num(m.monto),0);
  const done=S.citas.filter(x=>x.estado==='completada'&&String(x.fecha).startsWith(month));
  $('#kpis').innerHTML=`<div class="kpi"><span>Entradas</span><b class="pos">${money(ti)}</b></div><div class="kpi"><span>Salidas</span><b class="neg">${money(te)}</b></div><div class="kpi"><span>Ganancia</span><b>${money(ti-te)}</b></div><div class="kpi"><span>Citas atendidas</span><b>${done.length}</b></div><div class="kpi"><span>Ticket promedio</span><b>${money(done.length?done.reduce((a,x)=>a+num(x.pagado),0)/done.length:0)}</b></div>`;
+ const ag=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH),cf=ag.filter(x=>x.estado==='confirmada');
+ const sAg=ag.reduce((a,x)=>a+num(x.precio),0),sCf=cf.reduce((a,x)=>a+num(x.precio),0);
+ $('#porcob').innerHTML=`<button class="pc${verPC==='ag'?' on':''}" data-act="verPC" data-id="ag" aria-expanded="${verPC==='ag'}"><span>Agendado del mes</span><b>${money(sAg)}</b><small>${ag.length} cita${ag.length===1?'':'s'} por cobrar · toca para ver</small></button><button class="pc${verPC==='cf'?' on':''}" data-act="verPC" data-id="cf" aria-expanded="${verPC==='cf'}"><span>Confirmadas del mes</span><b>${money(sCf)}</b><small>${cf.length} cita${cf.length===1?'':'s'} confirmada${cf.length===1?'':'s'} · toca para ver</small></button>`;
+ const lst=verPC==='cf'?cf:ag;$('#porcobList').hidden=!verPC;
+ $('#porcobList').innerHTML=verPC?`<div class="pclist">${lst.length?lst.map(x=>`<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)} · ${esc(ESTADOS[x.estado])}</span></div><b>${money(x.precio)}</b></div>`).join(''):'<p class="muted" style="margin:0">No hay citas en este grupo.</p>'}</div>`:'';
  const sorted=ms.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.creado).localeCompare(String(a.creado)));
  let h='',last='';sorted.forEach(m=>{if(m.fecha!==last){last=m.fecha;h+=`<div class="daysep">${fLarga(m.fecha)}</div>`}
   h+=`<div class="mov"><div>${esc(m.concepto)}<small>${esc(m.categoria)} · ${esc(m.metodo)}</small></div><span class="m ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'−'}${money(m.monto)}</span><button class="sm" data-act="delMov" data-id="${esc(m.id)}" aria-label="Borrar movimiento">Borrar</button></div>`});
@@ -600,6 +615,7 @@ function armed(b){if(b.dataset.armed)return true;b.dataset.armed='1';b.dataset.t
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const{act,id}=b.dataset;
  if(act==='day'){day=id;renderAgenda()}
+ else if(act==='verPC'){verPC=verPC===id?'':id;renderCaja()}
  else if(act==='citaNueva')openCita();
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
