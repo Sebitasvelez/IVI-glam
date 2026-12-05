@@ -219,6 +219,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .onbox .mini{border-color:#f3e6d2}
 @media(prefers-reduced-motion:reduce){.calbox summary i{transition:none}}
 .calc{background:#fdf3f3;border-radius:16px;padding:6px 14px}.calc strong{font-weight:600}
+.svlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.svcard{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#fff;border:1px solid #f6e4e4;border-radius:22px;padding:16px;box-shadow:var(--soft)}
+.svcard .full{grid-column:1/-1}.svcard .full input{font-weight:500}
+.svcard .chk{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+.svcard .del{grid-column:1/-1;justify-self:end}
+.horh span{font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -310,11 +316,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <label>Dirección<input id="aDir"></label>
   </div>
   <h3>Horario de atención</h3>
+  <div class="hor horh"><span>Día</span><span>Abierto</span><span>Abre a las</span><span>Cierra a las</span></div>
   <div id="horario"></div>
 
   <div class="bar" style="margin-top:30px"><h2>Servicios y precios</h2><button class="primary" id="nuevoServ">Agregar servicio</button></div>
-  <p class="sum">Se guarda al salir de cada casilla. "Retoque" son los días tras los que la clienta debería volver. "En línea" decide si aparece en la página de reservas.</p>
-  <table class="stack"><thead><tr><th>Servicio</th><th>Categoría</th><th>Precio $</th><th>Minutos</th><th>Retoque (días)</th><th>En línea</th><th></th></tr></thead><tbody id="servBody"></tbody></table>
+  <p class="sum">Los cambios se guardan solos al salir de cada casilla. <b>Retoque cada (días)</b>: cuántos días después la clienta debería volver; pon 0 si el servicio no lleva retoque.</p>
+  <div class="svlist" id="servBody"></div>
 
   <h3>Tarjeta de fidelidad</h3>
   <div class="two" style="max-width:560px">
@@ -546,7 +553,15 @@ function renderAjustes(){
  const tb=$('#servBody');
  if(!tb.contains(ae)){
   const l=S.servicios.slice().sort((a,b)=>String(a.categoria).localeCompare(String(b.categoria))||String(a.nombre).localeCompare(String(b.nombre)));
-  tb.innerHTML=l.map(s=>`<tr data-id="${esc(s.id)}"><td><input data-f="nombre" value="${esc(s.nombre)}" aria-label="Nombre"></td><td><select data-f="categoria" aria-label="Categoría">${['Pestañas','Cejas','Cabello','Otros'].map(o=>`<option ${o===s.categoria?'selected':''}>${o}</option>`).join('')}</select></td><td><input data-f="precio" type="number" step="0.01" min="0" value="${esc(s.precio)}" aria-label="Precio"></td><td><input data-f="duracion" type="number" step="5" min="5" value="${esc(s.duracion)}" aria-label="Minutos"></td><td><input data-f="retoque" type="number" min="0" value="${esc(s.retoque)}" aria-label="Retoque en días"></td><td><input data-f="online" type="checkbox" ${s.online?'checked':''} aria-label="Visible en reservas en línea"></td><td><button class="sm" data-act="delServ" data-id="${esc(s.id)}">Borrar</button></td></tr>`).join('');
+  tb.innerHTML=l.map(s=>`<div class="svcard" data-id="${esc(s.id)}">
+   <label class="full">Nombre del servicio<input data-f="nombre" value="${esc(s.nombre)}"></label>
+   <label>Categoría<select data-f="categoria">${['Pestañas','Cejas','Cabello','Otros'].map(o=>`<option ${o===s.categoria?'selected':''}>${o}</option>`).join('')}</select></label>
+   <label>Precio ($)<input data-f="precio" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(s.precio)}"></label>
+   <label>Duración (minutos)<input data-f="duracion" type="number" step="5" min="5" inputmode="numeric" value="${esc(s.duracion)}"></label>
+   <label>Retoque cada (días)<input data-f="retoque" type="number" min="0" inputmode="numeric" value="${esc(s.retoque)}"></label>
+   <label class="chk"><input data-f="online" type="checkbox" ${s.online?'checked':''}> Mostrar en reservas en línea</label>
+   <button class="sm del" data-act="delServ" data-id="${esc(s.id)}">Borrar servicio</button>
+  </div>`).join('');
  }
  $('#equipo').innerHTML=S.admins.map(a=>`<div class="mini">${esc(a.email)}<button class="sm" data-act="delAdmin" data-id="${esc(a.email)}">Quitar</button></div>`).join('');
 }
@@ -674,7 +689,7 @@ document.addEventListener('click',async e=>{
  else if(act==='delServ'){if(armed(b))await del('servicios',id)}
  else if(act==='delAdmin'){if(armed(b)){const{error}=await sb.from('admins').delete().eq('email',id);if(error)toast(error.message);else{S.admins=S.admins.filter(a=>a.email!==id);render()}}}
 });
-$('#servBody').addEventListener('change',e=>{const tr=e.target.closest('tr'),f=e.target.dataset.f;if(!tr||!f)return;const s=S.servicios.find(s=>s.id===tr.dataset.id);if(!s)return;
+$('#servBody').addEventListener('change',e=>{const tr=e.target.closest('.svcard'),f=e.target.dataset.f;if(!tr||!f)return;const s=S.servicios.find(s=>s.id===tr.dataset.id);if(!s)return;
  const v=f==='online'?e.target.checked:['precio','duracion','retoque'].includes(f)?num(e.target.value):e.target.value.trim();if(s[f]!==v)put('servicios',{...s,[f]:v})});
 $('#horario').addEventListener('change',e=>{
  const row=e.target.closest('.hor');if(row&&e.target.dataset.h==='on')row.querySelectorAll('input[type=time]').forEach(i=>i.disabled=!e.target.checked);
