@@ -245,7 +245,8 @@ details.svcard>summary::-webkit-details-marker{display:none}
 details.svcard>summary b{font-weight:500}details.svcard>summary span{font-size:14px;color:var(--muted);white-space:nowrap}
 details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 .svb{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px 14px}
-.amenu{position:relative;display:inline-block}.amenu>summary{list-style:none;cursor:pointer}.amenu>summary::-webkit-details-marker{display:none}
+.amenu{position:relative;display:inline-block}
+.amenu-l[hidden]{display:none!important}
 .amenu-l{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid #f0d6d7;border-radius:16px;padding:6px;display:grid;gap:6px;min-width:170px;box-shadow:0 12px 30px #cf868c33}
 .amenu-l button{justify-content:flex-start;width:100%}
 .calbox{background:#fdf3f3;border-radius:22px;margin-bottom:18px}
@@ -476,6 +477,13 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Confirmar y registrar abono</button></div>
 </form></dialog>
 
+<dialog id="dlgDescQ"><form method="dialog">
+ <h2>¿Descartar esta reserva?</h2>
+ <p id="dqInfo" style="margin:0"></p>
+ <p class="muted" style="margin:0;font-size:14px">Se marcará como cancelada por no pagar el abono y el turno quedará libre.</p>
+ <div class="dfoot"><button value="x">No, volver</button><button type="button" class="primary" data-act="descSi">Sí, descartar</button></div>
+</form></dialog>
+
 <dialog id="dlgDesc"><form method="dialog">
  <h2>Reserva descartada</h2>
  <p id="descInfo" style="margin:0"></p>
@@ -570,6 +578,11 @@ let verPC='',view='agenda',day=today(),month=today().slice(0,7),dentro=false;
 const toastEl=$('#toast');let tt;
 function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),3000)}
 function upLocal(t,o){const a=S[t],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o)}
+async function upd(t,id,o){
+ const{data,error}=await sb.from(t).update(o).eq('id',id).select().single();
+ if(error){toast('No se pudo guardar: '+error.message);return null}
+ upLocal(t,data);render();return data;
+}
 async function put(t,o){
  const{data,error}=await sb.from(t).upsert(o).select().single();
  if(error){toast('No se pudo guardar: '+error.message);return null}
@@ -616,7 +629,7 @@ Envíanos el comprobante por aquí 🙌
 GPS: {gps}`;
 const abono50=x=>Math.ceil(num(x.precio)/2*2)/2;
 const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
-const menuAbono=x=>`<details class="amenu"><summary class="btn sm primary">Abono ▾</summary><div class="amenu-l"><button type="button" class="sm" data-act="confAbono" data-id="${esc(x.id)}">✅ Confirmar</button><button type="button" class="sm del" data-act="descartar" data-id="${esc(x.id)}">❌ Descartar</button></div></details>`;
+const menuAbono=x=>`<span class="amenu"><button type="button" class="sm primary" data-act="abMenu" aria-expanded="false">Abono ▾</button><span class="amenu-l" hidden><button type="button" class="sm" data-act="confAbono" data-id="${esc(x.id)}">✅ Confirmar</button><button type="button" class="sm del" data-act="descartar" data-id="${esc(x.id)}">❌ Descartar</button></span></span>`;
 const msgLiberada=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Como no recibimos el abono, liberamos tu reserva de ${x.servicio_nombre} del ${fLarga(x.fecha)} a las ${hh(x.hora)}. Si aún quieres tu cita, puedes agendar de nuevo aquí: https://bit.ly/IVI-glam-citas ✨`;
 const cuidado=n=>{n=String(n||'').toLowerCase();return /pesta|lifting|wispy|hawai|volumen/.test(n)?(/cej/.test(n)?'tus pestañas y cejas':'tus pestañas'):/cej/.test(n)?'tus cejas':'tu servicio'};
 const msgSeguimiento=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. ¿Cómo te van ${cuidado(x.servicio_nombre)}? 😊 Cuéntanos si todo está bien o si tienes alguna duda; nos encanta saber de ti. ¡Gracias por confiar en nosotras! ✨`;
@@ -856,16 +869,20 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 function disarm(b){delete b.dataset.armed;if(b.dataset.txt)b.textContent=b.dataset.txt}
 function armed(b){if(b.dataset.armed)return true;b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>disarm(b),3500);return false}
 document.addEventListener('click',async e=>{
+ if(!e.target.closest('.amenu'))document.querySelectorAll('.amenu-l:not([hidden])').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});
  const b=e.target.closest('[data-act]');if(!b)return;const{act,id}=b.dataset;
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
  else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()})}}
- else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('details')?.removeAttribute('open');if(x)openAbono(x)}
- else if(act==='descartar'){if(armed(b)){const x=S.citas.find(x=>x.id===id);if(!x)return;
-  const r=await put('citas',{...x,estado:'cancelada',notas:[x.notas,'Descartada: no pagó abono'].filter(Boolean).join(' · ')});if(!r)return;
+ else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(x)openAbono(x)}
+ else if(act==='abMenu'){const l=b.nextElementSibling,ab=l.hidden;document.querySelectorAll('.amenu-l').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});l.hidden=!ab;b.setAttribute('aria-expanded',String(ab))}
+ else if(act==='descartar'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(!x)return;descCita=x;$('#dqInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;dQ.showModal()}
+ else if(act==='descSi'){const x=descCita;dQ.close();if(!x)return;
+  const r=await upd('citas',x.id,{estado:'cancelada',notas:[x.notas,'Descartada: no pagó abono'].filter(Boolean).join(' · ')});if(!r)return;
+  toast('Reserva descartada. El turno quedó libre.');
   const c=cli(x.cliente_id)||{};$('#descInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;
-  const w=waBtn(c.telefono,msgLiberada(x),'Avisarle por WhatsApp');$('#descActs').innerHTML=`<button value="x">Cerrar</button>${w.replace('btn sm wa','btn wa primary')}`;dD.showModal()}}
+  const w=waBtn(c.telefono,msgLiberada(x),'Avisarle por WhatsApp');$('#descActs').innerHTML=`<button value="x">Cerrar</button>${w.replace('btn sm wa','btn wa primary')}`;dD.showModal()}
  else if(act==='citaNueva')openCita();
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
@@ -945,13 +962,13 @@ async function compartirPoliticas(){
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
  window.open('politicas.jpg','_blank');toast('Mantén presionada la imagen para guardarla o compartirla');
 }
-const dAb=$('#dlgAbono'),fAb=$('#fAbono'),dD=$('#dlgDesc');let abCita=null;
+const dAb=$('#dlgAbono'),fAb=$('#fAbono'),dD=$('#dlgDesc'),dQ=$('#dlgDescQ');let abCita=null,descCita=null;
 fAb.metodo.innerHTML=METODOS.map(m=>`<option ${m==='Transferencia'?'selected':''}>${m}</option>`).join('');
 function openAbono(x){abCita=x;$('#dlgAviso').open&&$('#dlgAviso').close();const ya=num(x.abono),sug=Math.max(0,abono50(x)-ya);
  $('#abInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)} · ${money(x.precio)}`;
  fAb.monto.value=sug;$('#abNota').textContent=ya?`Ya tenía ${money(ya)} abonado. Pon 0 si no recibiste más.`:`Sugerido: 50% del valor (${money(abono50(x))}).`;dAb.showModal()}
 fAb.addEventListener('submit',async e=>{e.preventDefault();const x=abCita,m=num(fAb.monto.value),met=fAb.metodo.value;dAb.close();
- const r=await put('citas',{...x,estado:'confirmada',abono:num(x.abono)+m});if(!r)return;
+ const r=await upd('citas',x.id,{estado:'confirmada',abono:num(x.abono)+m});if(!r)return;
  if(m>0)await put('caja',{tipo:'ingreso',monto:m,concepto:`Abono · ${r.servicio_nombre} · ${r.cliente_nombre}`,categoria:'Abonos',metodo:met,fecha:today(),cita_id:r.id});
  toast(m>0?`Cita confirmada · abono de ${money(m)} en caja`:'Cita confirmada')});
 $('#descActs').addEventListener('click',e=>{if(e.target.closest('a'))setTimeout(()=>dD.close(),60)});
