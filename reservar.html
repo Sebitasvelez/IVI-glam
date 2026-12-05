@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Reserva tu cita · IVI Glam Studio</title>
 <meta name="description" content="Reserva en línea tus pestañas y cejas en IVI Glam Studio, Puyo.">
 <meta name="theme-color" content="#fbecec">
@@ -73,6 +73,7 @@ input:focus,textarea:focus{border-color:#e3a6aa;outline:0;box-shadow:0 0 0 3px #
 .btn{border-color:#f0d6d7;color:#b06f74}
 .empty{border-color:#f0d6d7;border-radius:20px}
 footer a{color:#c27e83!important}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 </style>
 </head>
 <body>
@@ -158,6 +159,7 @@ $('#fRes').addEventListener('submit',async e=>{e.preventDefault();const f=e.targ
  L.innerHTML=`<h2>¡Tu cita quedó reservada!</h2><p><b>${esc(data.servicio)}</b><br>${esc(fLarga(data.fecha))} a las <b>${esc(data.hora)}</b> · ${money(data.precio)}</p><p class="muted">Te escribiremos por WhatsApp para confirmarla. Si quieres, avísanos ahora:</p>${n?`<a class="btn" href="https://wa.me/${esc(n)}?text=${esc(encodeURIComponent(txt))}" target="_blank" rel="noopener">Avisar por WhatsApp</a>`:''}`;
  L.scrollIntoView({behavior:'smooth'});
 });
+document.addEventListener('gesturestart',e=>e.preventDefault());
 async function cargarOcupado(){const{data}=await sb.rpc('ocupado',{desde:hoy,hasta:addDays(hoy,Number(C.dias_max)||30)});ocup=data||[]}
 (async()=>{
  try{
