@@ -340,7 +340,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <label>Dirección<input id="aDir"></label>
   </div>
   <h3>Mensaje para pedir el abono</h3>
-  <p class="sum">Es el texto del botón "Pedir abono" de las reservas en línea. Puedes usar {nombre}, {servicios}, {fecha}, {hora}, {abono} (50% del valor), {politicas}, {direccion} y {gps}.</p>
+  <p class="sum">Es el texto del botón de WhatsApp de las reservas en línea. Puedes usar {nombre}, {servicios}, {fecha}, {hora}, {abono} (50% del valor), {direccion} y {gps}.</p>
   <textarea id="aMsg" rows="12" style="width:100%;max-width:560px;font:15px/1.45 Jost,sans-serif;border:1px solid #f0dcdc;border-radius:14px;padding:12px"></textarea>
   <div style="margin-top:6px"><button class="sm" id="aMsgReset" type="button">Volver al mensaje original</button></div>
   <h3>Horario de atención</h3>
@@ -513,13 +513,17 @@ const MSG_ABONO=`Hola {nombre} 💕 ¡Gracias por reservar en IVI Glam Studio!
 
 Recibimos tu solicitud de *{servicios}* para el *{fecha} a las {hora}* ✨
 
-Para *confirmar y apartar tu espacio* necesitamos un abono del 50%: *{abono}*. Hasta recibirlo, la cita queda pendiente y el horario puede tomarlo otra clienta.
+Para *confirmar y apartar tu espacio* necesitamos un abono del 50%: *{abono}*. Sin el abono la cita no queda confirmada y el horario puede tomarlo otra clienta.
 
 🏦 *Banco Pichincha* · Cta. de ahorros 2209933299
 Kimberlyn Ibed Villa Iñiguez · CI 1600743122
 Envíanos el comprobante por aquí 🙌
 
-📌 Nuestras políticas: {politicas}
+📌 *Información importante*
+• *Cambios o cancelaciones:* avísanos con mínimo 24 horas de anticipación; de lo contrario se pierde el abono.
+• *Puntualidad:* tenemos 10 minutos de tolerancia. Pasado ese tiempo la cita se pierde, para respetar el horario de las siguientes clientas.
+• Ven *sin acompañante* y con el *tiempo necesario* para tu servicio.
+• Ven *sin maquillaje*, sin rímel.
 
 📍 {direccion}
 GPS: {gps}`;
@@ -550,11 +554,11 @@ function renderAgenda(){
   return `<article class="cita st-${esc(x.estado)}"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div>
   <div><b>${esc(x.cliente_nombre)}</b><span class="chip ${esc(x.estado)}">${esc(ESTADOS[x.estado]||x.estado)}</span>${x.origen==='online'?'<span class="chip online">En línea</span>':''}
   <div class="det">${esc(x.servicio_nombre)} · ${x.estado==='completada'?'pagó '+money(cobrado(x))+(x.metodo?' ('+esc(x.metodo)+')':''):money(x.precio)+(num(x.abono)?' · abonó '+money(x.abono)+' · <b>saldo '+money(saldo(x))+'</b>':'')}</div>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div>
-  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Pedir abono por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?`<button class="sm" data-act="conf" data-id="${esc(x.id)}">Marcar confirmada</button>`:''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
+  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?`<button class="sm" data-act="conf" data-id="${esc(x.id)}">Marcar confirmada</button>`:''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
   :`<div class="empty">No hay citas este día.<br><br><button class="primary" data-act="citaNueva">Agendar una cita</button></div>`;
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
- $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'Pedir abono')}<button class="sm" data-act="politicas" aria-label="Enviar imagen de políticas">📎 Políticas</button><button class="sm primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button></div></div>`}).join('');
+ $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}<button class="sm primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button></div></div>`}).join('');
  const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const mm=day.slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
