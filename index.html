@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IVI Glam Studio</title>
-<meta name="theme-color" content="#f6dcdb">
+<meta name="theme-color" content="#fbecec">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -129,6 +129,48 @@ dialog form{padding:22px;display:grid;gap:12px}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td:first-child{grid-column:1/-1}
  .hor{grid-template-columns:90px auto 1fr 1fr}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* Estilo Rosa nube */
+:root{color-scheme:light;--bg:#fff;--panel:#fdf3f3;--ink:#3a2a2e;--muted:#9a8488;--rose:#c27e83;--rose2:#fbecec;--gold:#b8955a;--line:#f6e4e4;--pri:#cf868c;--soft:0 6px 18px #e7b7b926}
+body{font-weight:400}
+header{background:#fbecec;padding-bottom:14px;box-shadow:inset 0 -1px 0 #f3dada}
+.brand h1{color:#c98a8e}.brand h1 span{color:var(--gold)}
+nav{gap:6px}
+nav button{border-radius:999px;padding:8px 16px;min-height:40px;color:var(--muted)}
+nav button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:var(--soft)}
+h2{font-weight:500}
+h3{color:#c98a8e;font-weight:600}
+button,.btn{border-color:#f0d6d7;color:#b06f74;font-weight:500}
+button:hover,.btn:hover{border-color:#e3a6aa;background:#fff8f8}
+.primary,.primary:hover{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600;box-shadow:0 6px 16px #cf868c40}
+.wa{border-color:#f0d6d7;color:#b06f74}
+input,select,textarea{border-color:#f0dcdc;border-radius:14px;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:#e3a6aa;outline:0;box-shadow:0 0 0 3px #fbe3e4}
+:focus-visible{outline:3px solid #e7b7b9}
+.week button{border:0;background:#fdf3f3;border-radius:16px}
+.week button[aria-current=true]{background:#e3a6aa;color:#fff}.week button[aria-current=true] small,.week button[aria-current=true] b{color:#fff}
+aside{background:#fdf3f3;border-radius:24px}
+.cita{background:#fff;border:1px solid #f6e4e4;border-radius:20px;padding:16px;margin-bottom:10px;box-shadow:var(--soft)}
+.cita .hora{color:#c98a8e;font-weight:500}
+.chip{background:#fbe3e4;color:#a8676d;font-weight:500}
+.chip.completada{background:#eef6ef;color:#3d7a56}.chip.confirmada{background:#f8efe1;color:#8a6b3a}.chip.online{border-color:#d9bf94;color:#9a7a45}
+.empty{border-color:#f0d6d7;border-radius:20px;background:#fffafa}
+.card{border-color:#f6e4e4;border-radius:22px;box-shadow:var(--soft)}
+.card:hover{border-color:#e7b7b9}
+.stamps i{border-color:#d9bf94}.stamps i.on{background:linear-gradient(135deg,#e7b7b9,#d9bf94);border-color:transparent}
+.kpi{background:#fdf3f3;border-radius:22px}
+.row .track{background:#f6e4e4}.row .track i{background:linear-gradient(90deg,#e7b7b9,#d9bf94)}
+.daysep{color:#c98a8e}
+.mov,.mini{border-color:#f6e4e4}
+.linkbox{background:#fdf3f3;border-radius:20px}
+dialog{border-radius:26px;box-shadow:0 30px 80px #b06f7433}
+dialog::backdrop{background:#3a2a2e66}
+.seg label{border-color:#f0d6d7}.seg label:has(input:checked){background:#fbecec;border-color:#e3a6aa}
+#login{background:linear-gradient(180deg,#fbecec,#fff)}
+#login form{border-radius:32px;box-shadow:0 20px 60px #e7b7b940}
+#login img{border-radius:24px;width:220px;height:auto;mix-blend-mode:multiply}
+#login .links button{color:#c27e83}
+#toast{background:#3a2a2e}
 </style>
 </head>
 <body>
