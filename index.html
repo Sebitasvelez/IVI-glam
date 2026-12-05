@@ -144,6 +144,7 @@ button,.btn{border-color:#f0d6d7;color:#b06f74;font-weight:500}
 button:hover,.btn:hover{border-color:#e3a6aa;background:#fff8f8}
 .primary,.primary:hover{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600;box-shadow:0 6px 16px #cf868c40}
 .wa{border-color:#f0d6d7;color:#b06f74}
+.wa.primary{color:#fff;border-color:var(--pri)}
 input,select,textarea{border-color:#f0dcdc;border-radius:14px;background:#fff}
 input:focus,select:focus,textarea:focus{border-color:#e3a6aa;outline:0;box-shadow:0 0 0 3px #fbe3e4}
 :focus-visible{outline:3px solid #e7b7b9}
@@ -329,6 +330,11 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    <label>Premio<input id="fPremio" type="text" placeholder="p. ej. Depilación de cejas gratis"></label>
   </div>
 
+  <h3>Notificaciones en este teléfono</h3>
+  <p class="sum">Avisa 30 minutos antes de cada cita <b>confirmada</b> y al instante cuando llega una reserva en línea. Al tocar el aviso se abre la cita con el botón para escribirle a la clienta por WhatsApp.</p>
+  <div class="set" style="max-width:560px"><p id="pushEstado" class="muted" style="margin:0 0 10px"></p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="pushOn">Activar notificaciones</button><button id="pushTest" hidden>Enviar una prueba</button><button id="pushOff" hidden>Desactivar en este teléfono</button></div></div>
+
   <h3>Quién puede entrar a la app</h3>
   <p class="sum">Agrega el correo de la persona. Luego ella crea su cuenta con ese mismo correo desde la pantalla de inicio.</p>
   <div id="equipo" style="max-width:560px"></div>
@@ -361,6 +367,13 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
  <label>Notas<textarea name="notas" placeholder="Diseño, curvatura, abono recibido…"></textarea></label>
  <p class="warn" id="citaWarn"></p>
  <div class="dfoot"><button type="button" class="left" id="citaDel" data-act="delCita">Borrar</button><button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dlgAviso"><form method="dialog">
+ <h2 id="avT">Cita</h2>
+ <p class="muted" id="avInfo" style="margin:0"></p>
+ <div class="calc" id="avCalc"></div>
+ <div class="dfoot" id="avActs"></div>
 </form></dialog>
 
 <dialog id="dlgCobro"><form id="fCobro">
@@ -746,6 +759,53 @@ function escuchar(){
 }
 document.addEventListener('visibilitychange',()=>{if(dentro&&document.visibilityState==='visible')cargar()});
 
+/* ---------- Notificaciones ---------- */
+const VAPID='BL0_QXgHtLMg-ESEbpMoy3vtpK9EdFbCWYpLO808qDCIOXgTWo3My53wE7Urnd-beVGXu_zZKyXd8Wh6leWl0a8';
+const msgYaCasi=x=>{const sl=saldo(x);return `Hola ${nombre1(x.cliente_nombre)} 💕 te esperamos hoy a las ${hh(x.hora)} para tu cita de ${x.servicio_nombre} en IVI Glam Studio${S.ajustes.direccion?' ('+S.ajustes.direccion+')':''}.${sl?' El saldo a cancelar es '+money(sl)+'.':''} ¡Nos vemos en un ratito! ✨`};
+const esIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instalada=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const b64u=t=>{const p='='.repeat((4-t.length%4)%4),r=atob((t+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushSub(){if(!('serviceWorker' in navigator)||!('PushManager' in window))return null;const r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function pushEstado(){
+ const e=$('#pushEstado'),on=$('#pushOn'),t=$('#pushTest'),off=$('#pushOff');
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+  e.innerHTML=esIOS&&!instalada()?'Para recibir avisos en el iPhone, primero instala la app: en Safari toca <b>Compartir</b> → <b>Agregar a pantalla de inicio</b>, ábrela desde ese ícono y vuelve aquí.':'Este navegador no permite notificaciones. En iPhone se necesita iOS 16.4 o más nuevo y abrir la app desde el ícono de la pantalla de inicio.';
+  on.hidden=t.hidden=off.hidden=true;return}
+ e.textContent='Aún no están activadas en este teléfono.';on.hidden=false;t.hidden=off.hidden=true;
+ const sub=await pushSub().catch(()=>null);
+ if(Notification.permission==='denied'){e.textContent='Las notificaciones están bloqueadas. Actívalas en Configuración → Notificaciones → IVI Glam y vuelve a intentarlo.';on.hidden=false;t.hidden=off.hidden=true;return}
+ if(sub){e.innerHTML='✅ <b>Activadas en este teléfono.</b> Revisa que el sonido esté encendido en Configuración → Notificaciones → IVI Glam.';on.hidden=true;t.hidden=off.hidden=false}
+ else{e.textContent='Aún no están activadas en este teléfono.';on.hidden=false;t.hidden=off.hidden=true}
+}
+$('#pushOn').addEventListener('click',async()=>{
+ try{
+  const perm=await Notification.requestPermission();if(perm!=='granted'){toast('No se dio permiso para notificaciones');pushEstado();return}
+  const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+  if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=sub.toJSON(),{data:{user}}=await sb.auth.getUser();
+  const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,email:user?.email||null});
+  if(error)throw error;toast('Notificaciones activadas 🔔');
+ }catch(e){toast('No se pudo activar: '+(e.message||e))}
+ pushEstado();
+});
+$('#pushTest').addEventListener('click',async()=>{const{error}=await sb.rpc('probar_aviso');toast(error?'No se pudo enviar: '+error.message:'Prueba enviada, llega en unos segundos')});
+$('#pushOff').addEventListener('click',async()=>{const sub=await pushSub();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}toast('Notificaciones desactivadas en este teléfono');pushEstado()});
+const dA=$('#dlgAviso');
+function abrirAviso(id,wa){
+ const x=S.citas.find(c=>c.id===id);if(!x){toast('No encontré esa cita');return}
+ day=x.fecha;show('agenda');render();
+ const c=cli(x.cliente_id)||{},pend=x.estado==='pendiente',sl=saldo(x);
+ $('#avT').textContent=pend&&x.origen==='online'?'Nueva reserva en línea':wa?'Cita en 30 minutos':'Cita';
+ $('#avInfo').textContent=`${x.cliente_nombre} · ${fLarga(x.fecha)} a las ${hh(x.hora)}`;
+ $('#avCalc').innerHTML=`<div class="mini">Servicio<b>${esc(x.servicio_nombre||'')}</b></div><div class="mini">Valor<b>${money(x.precio)}</b></div>${num(x.abono)?`<div class="mini">Abonó<b class="pos">${money(x.abono)}</b></div>`:''}<div class="mini"><strong>Saldo</strong><b>${money(sl)}</b></div>${c.telefono?'':'<p class="warn">Esta clienta no tiene teléfono guardado. Agrégalo en su ficha para poder escribirle.</p>'}`;
+ const w=waBtn(c.telefono,pend&&x.origen==='online'?msgConfirma(x):wa?msgYaCasi(x):msgRecordatorio(x),pend&&x.origen==='online'?'Escribirle por WhatsApp':'Recordarle por WhatsApp');
+ $('#avActs').innerHTML=`<button value="x">Cerrar</button>${pend?`<button type="button" class="primary" data-act="conf" data-id="${esc(x.id)}">Confirmar</button>`:''}${w.replace('btn sm wa','btn wa primary')}`;
+ dA.showModal();
+}
+$('#avActs').addEventListener('click',e=>{if(e.target.closest('a,[data-act]'))setTimeout(()=>dA.close(),60)});
+function avisoDeURL(){const q=new URLSearchParams(location.search),id=q.get('cita');if(!id)return;history.replaceState(null,'',location.pathname+location.hash);abrirAviso(id,q.get('wa')==='1')}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.tipo==='abrir'&&dentro){const u=new URL(e.data.url,location.href);abrirAviso(u.searchParams.get('cita'),u.searchParams.get('wa')==='1')}});
+
 /* ---------- Acceso ---------- */
 const fG=$('#fLogin');let registro=false;
 const msg=(t,err)=>{const m=$('#lgMsg');m.textContent=t;m.className=err?'err':''};
@@ -753,7 +813,7 @@ function pantallaLogin(){dentro=false;$('#app').hidden=true;$('#login').hidden=f
 async function entrar(){
  const{data:ok,error}=await sb.rpc('reclamar_admin');
  if(error||!ok){pantallaLogin();msg('Tu cuenta aún no tiene acceso. Pide que agreguen tu correo en Ajustes → Quién puede entrar.',true);return}
- dentro=true;$('#login').hidden=true;$('#app').hidden=false;await cargar();escuchar();
+ dentro=true;$('#login').hidden=true;$('#app').hidden=false;await cargar();escuchar();avisoDeURL();pushEstado();
 }
 $('#lgModo').addEventListener('click',()=>{registro=!registro;$('#lgBtn').textContent=registro?'Crear cuenta':'Entrar';$('#lgModo').textContent=registro?'Ya tengo cuenta':'Crear cuenta';$('#lgTitle').textContent=registro?'Crea tu cuenta con el correo que tiene acceso.':'Entra con tu correo para ver la agenda.';fG.pass.autocomplete=registro?'new-password':'current-password';msg('')});
 $('#lgOlvide').addEventListener('click',async()=>{const em=fG.email.value.trim();if(!em){msg('Escribe tu correo primero.',true);return}
