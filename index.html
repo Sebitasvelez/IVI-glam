@@ -201,6 +201,14 @@ dialog::backdrop{background:#3a2a2e66}
 .pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.cjtop{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;margin:4px 0 6px;align-items:stretch}
+.cjtop .cjhero{margin:0}
+.cjhoy{border:1px solid #f0d6d7;border-radius:22px;padding:12px 14px;background:#fff;display:grid;align-content:start;gap:2px}
+.cjhoy>span{font-size:13px;color:var(--muted)}
+.cjhoy .hr{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--muted);padding:3px 0}
+.cjhoy .hr b{font-size:15px;font-weight:600;color:#3a2a2e;white-space:nowrap}.cjhoy .hr b.pos{color:var(--ok)}.cjhoy .hr b.neg{color:#b5525c}
+.cjhoy .tot{border-top:1px solid #f0d6d7;margin-top:2px;padding-top:6px}
+.cjtop .cjhero b{font-size:clamp(30px,8vw,48px)}
 .cliTop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:4px 0 16px}
 .ctop{border:1px solid #f0d6d7;border-radius:22px;padding:14px 16px;background:#fff;box-shadow:var(--soft)}
 .ctop h3{margin:0 0 4px}.ctop .sum{margin:0 0 8px;font-size:14px}
@@ -325,7 +333,6 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    </div>
    <aside>
     <h3>Retoques por agendar</h3><div id="retoques"></div>
-    <h3>Caja de hoy</h3><div id="hoyCaja"></div>
    </aside>
   </div>
  </section>
@@ -333,7 +340,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <section id="v-clientas" class="view" hidden>
   <div class="bar"><h2>Clientas</h2><button class="primary" id="nuevaClienta">Nueva clienta</button></div>
   <div class="cliTop">
-   <div class="ctop"><h3>💬 Seguimiento</h3><p class="sum">Clientas atendidas hace 2 a 7 días. Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
+   <div class="ctop"><h3>💬 Seguimiento</h3><p class="sum">Clientas atendidas hace 3 a 7 días. Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
    <div class="ctop"><h3>🎂 Cumpleañeras del mes</h3><div id="cumples"></div></div>
   </div>
   <input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta" style="margin-bottom:10px">
@@ -348,7 +355,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    <button class="sq" id="mNext" aria-label="Mes siguiente">›</button>
    <button class="primary" id="nuevoMov">+ Ingreso o gasto</button>
   </div>
-  <div class="cjhero" id="cjHero"></div>
+  <div class="cjtop"><div class="cjhero" id="cjHero"></div><div class="cjhoy"><span>Caja de hoy</span><div id="hoyCaja"></div></div></div>
   <div class="cjcols">
    <div><h3>Estado de resultados</h3><div class="cjcard" id="cjER"></div></div>
    <div><h3>Lo que viene</h3><div class="cjcard" id="cjVi"></div>
@@ -637,7 +644,7 @@ function renderAgenda(){
  const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const hc=S.caja.filter(m=>m.fecha===t),hi=hc.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+num(m.monto),0),he=hc.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+num(m.monto),0);
- $('#hoyCaja').innerHTML=`<div class="mini">Entradas<b class="pos">${money(hi)}</b></div><div class="mini">Salidas<b class="neg">${money(he)}</b></div><div class="mini">Saldo del día<b>${money(hi-he)}</b></div>`;
+ $('#hoyCaja').innerHTML=`<div class="hr">Entró<b class="pos">${money(hi)}</b></div><div class="hr">Salió<b class="neg">${money(he)}</b></div><div class="hr tot">Saldo<b>${money(hi-he)}</b></div>`;
 }
 
 /* ---------- Clientas ---------- */
@@ -646,7 +653,7 @@ function renderClientas(){
  $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
  const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
  const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
- const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=7).sort((a,b)=>byFH(b,a));
+ const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=3&&dd(x.fecha,hoyF)<=7).sort((a,b)=>byFH(b,a));
  $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
  const q=$('#q').value.trim().toLowerCase(),t=today();
  const all=S.clientes.map(c=>({c,i:info(c)}));
