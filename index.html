@@ -201,6 +201,9 @@ dialog::backdrop{background:#3a2a2e66}
 .pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.cliTop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:4px 0 16px}
+.ctop{border:1px solid #f0d6d7;border-radius:22px;padding:14px 16px;background:#fff;box-shadow:var(--soft)}
+.ctop h3{margin:0 0 4px}.ctop .sum{margin:0 0 8px;font-size:14px}
 .ajs{display:grid;gap:10px;max-width:760px;margin-top:14px}
 .aj{border:1px solid #f0d6d7;border-radius:22px;background:#fff;box-shadow:var(--soft)}
 .aj>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:64px}
@@ -322,7 +325,6 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    </div>
    <aside>
     <h3>Retoques por agendar</h3><div id="retoques"></div>
-    <h3>Cumpleaños del mes</h3><div id="cumples"></div>
     <h3>Caja de hoy</h3><div id="hoyCaja"></div>
    </aside>
   </div>
@@ -330,6 +332,10 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 
  <section id="v-clientas" class="view" hidden>
   <div class="bar"><h2>Clientas</h2><button class="primary" id="nuevaClienta">Nueva clienta</button></div>
+  <div class="cliTop">
+   <div class="ctop"><h3>💬 Seguimiento</h3><p class="sum">Clientas atendidas hace 2 a 7 días. Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
+   <div class="ctop"><h3>🎂 Cumpleañeras del mes</h3><div id="cumples"></div></div>
+  </div>
   <input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta" style="margin-bottom:10px">
   <p class="sum" id="cliStats"></p>
   <div id="cliList" class="cards"></div>
@@ -596,6 +602,8 @@ const abono50=x=>Math.ceil(num(x.precio)/2*2)/2;
 const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
 const menuAbono=x=>`<details class="amenu"><summary class="btn sm primary">Abono ▾</summary><div class="amenu-l"><button type="button" class="sm" data-act="confAbono" data-id="${esc(x.id)}">✅ Confirmar</button><button type="button" class="sm del" data-act="descartar" data-id="${esc(x.id)}">❌ Descartar</button></div></details>`;
 const msgLiberada=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Como no recibimos el abono, liberamos tu reserva de ${x.servicio_nombre} del ${fLarga(x.fecha)} a las ${hh(x.hora)}. Si aún quieres tu cita, puedes agendar de nuevo aquí: https://bit.ly/IVI-glam-citas ✨`;
+const cuidado=n=>{n=String(n||'').toLowerCase();return /pesta|lifting|wispy|hawai|volumen/.test(n)?(/cej/.test(n)?'tus pestañas y cejas':'tus pestañas'):/cej/.test(n)?'tus cejas':'tu servicio'};
+const msgSeguimiento=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. ¿Cómo te van ${cuidado(x.servicio_nombre)}? 😊 Cuéntanos si todo está bien o si tienes alguna duda; nos encanta saber de ti. ¡Gracias por confiar en nosotras! ✨`;
 const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
 
 /* ---------- Agenda ---------- */
@@ -628,20 +636,24 @@ function renderAgenda(){
  $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}${menuAbono(x)}</div></div>`}).join('');
  const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
- const mm=day.slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
- $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
  const hc=S.caja.filter(m=>m.fecha===t),hi=hc.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+num(m.monto),0),he=hc.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+num(m.monto),0);
  $('#hoyCaja').innerHTML=`<div class="mini">Entradas<b class="pos">${money(hi)}</b></div><div class="mini">Salidas<b class="neg">${money(he)}</b></div><div class="mini">Saldo del día<b>${money(hi-he)}</b></div>`;
 }
 
 /* ---------- Clientas ---------- */
 function renderClientas(){
+ const mm=today().slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
+ $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
+ const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
+ const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
+ const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=7).sort((a,b)=>byFH(b,a));
+ $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
  const q=$('#q').value.trim().toLowerCase(),t=today();
  const all=S.clientes.map(c=>({c,i:info(c)}));
  const l=all.filter(({c})=>!q||String(c.nombre).toLowerCase().includes(q)||String(c.telefono||'').includes(q)).sort((a,b)=>String(a.c.nombre).localeCompare(String(b.c.nombre),'es'));
  const act=all.filter(({i})=>i.last&&i.last.fecha>=addDays(t,-60)).length;
  $('#cliStats').textContent=`${S.clientes.length} clientas · ${act} vinieron en los últimos 60 días`;
- $('#cliList').innerHTML=l.length?l.map(({c,i})=>`<button class="card" data-act="editCli" data-id="${esc(c.id)}"><b>${esc(c.nombre)}</b><span class="meta">${esc(c.telefono||'sin teléfono')}</span>${stamps(i.visitas)}<span class="meta">${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}${i.last?' · última '+fCorta(i.last.fecha):''}</span>${i.next?`<br><span class="meta">Próxima cita: ${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</span>`:i.due?`<br><span class="meta" style="color:var(--rose)">Retoque ${i.due<t?'vencido':'sugerido'}: ${fCorta(i.due)}</span>`:''}</button>`).join('')
+ $('#cliList').innerHTML=l.length?l.map(({c,i})=>`<button class="card" data-act="editCli" data-id="${esc(c.id)}"><b>${esc(c.nombre)}</b><span class="meta">${esc(c.telefono||'sin teléfono')}</span>${stamps(i.visitas)}<span class="meta">${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}</span>${i.last?`<br><span class="meta">Último: ${esc(i.last.servicio_nombre)} · ${(n=>n===0?'hoy':n===1?'ayer':'hace '+n+' días')(Math.round((parse(t)-parse(i.last.fecha))/864e5))}</span>`:''}${i.next?`<br><span class="meta">Próxima cita: ${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</span>`:i.due?`<br><span class="meta" style="color:var(--rose)">Retoque ${i.due<t?'vencido':'sugerido'}: ${fCorta(i.due)}</span>`:''}</button>`).join('')
   :`<div class="empty">${q?'Ninguna clienta coincide con la búsqueda.':'Aún no hay clientas. Se crean solas al agendar una cita, o con "Nueva clienta".'}</div>`;
 }
 
@@ -830,6 +842,7 @@ document.addEventListener('click',async e=>{
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
+ else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()})}}
  else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('details')?.removeAttribute('open');if(x)openAbono(x)}
  else if(act==='descartar'){if(armed(b)){const x=S.citas.find(x=>x.id===id);if(!x)return;
   const r=await put('citas',{...x,estado:'cancelada',notas:[x.notas,'Descartada: no pagó abono'].filter(Boolean).join(' · ')});if(!r)return;
