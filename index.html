@@ -201,6 +201,15 @@ dialog::backdrop{background:#3a2a2e66}
 .pclist{background:#fdf3f3;border-radius:20px;padding:8px 16px;margin-bottom:14px}
 
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.ytab{font-size:14px;padding:6px 0}
+.yh,.yr{display:grid;grid-template-columns:minmax(0,.8fr) repeat(3,minmax(0,1fr));gap:4px 8px;align-items:center;text-align:right}
+.yh span:first-child,.yr span{text-align:left}
+.yh{font-size:12px;color:var(--muted);padding:4px 0 6px;border-bottom:1px solid #f6e6e7}
+.yr{padding:8px 0 6px;border-bottom:1px solid #f6e6e7}.yr b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.yr b.pos{color:var(--ok)}.yr b.neg{color:#b5525c}
+.yr>.cjbar{grid-column:1/-1;height:5px;display:block}
+.yr.cur span{color:#c27e83;font-weight:600}
+.ytot{border-top:2px solid #3a2a2e;border-bottom:0;padding-top:10px}.ytot span{font-weight:600}
 .cjtop{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;margin:4px 0 6px;align-items:stretch}
 .cjtop .cjhero{margin:0}
 .cjhoy{border:1px solid #f0d6d7;border-radius:22px;padding:12px 14px;background:#fff;display:grid;align-content:start;gap:2px}
@@ -357,9 +366,9 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   </div>
   <div class="cjtop"><div class="cjhero" id="cjHero"></div><div class="cjhoy"><span>Caja de hoy</span><div id="hoyCaja"></div></div></div>
   <div class="cjcols">
-   <div><h3>Estado de resultados</h3><div class="cjcard" id="cjER"></div></div>
+   <div><h3>Estado del mes</h3><div class="cjcard" id="cjER"></div></div>
    <div><h3>Lo que viene</h3><div class="cjcard" id="cjVi"></div>
-    <h3>Ingresos mes a mes</h3><div class="cjcard" id="cjMes"></div></div>
+    <h3 id="cjAnoT">Ingresos y gastos del año</h3><div class="cjcard" id="cjMes"></div></div>
   </div>
   <details class="cjmov" id="topBox"><summary>Servicios que más dejan</summary><div id="topServ"></div></details>
   <details class="cjmov" id="movBox"><summary id="movSum">Ver movimientos del mes</summary><div id="movs"></div></details>
@@ -690,9 +699,11 @@ function renderCaja(){
   +`<div class="er"><span>Abonos ya recibidos de esas citas<small>dinero en caja por servicios aún no hechos</small></span><b>${money(aCf)}</b></div>`
   +`<div class="er tot"><span>Proyección de cierre<small>ingresos ${money(ti)} + saldos ${money(sCf)}</small></span><b>${money(ti+sCf)}</b></div>`
   +(pe.length?det('pe','Pendientes sin confirmar',`${pe.length} cita${pe.length===1?'':'s'} · no se suman a la proyección`,sPe,pe):'');
- const meses=[];for(let k=5;k>=0;k--){const d=new Date(y,mo-1-k,1),key=`${d.getFullYear()}-${pad(d.getMonth()+1)}`,v=S.caja.filter(m=>m.tipo==='ingreso'&&String(m.fecha).startsWith(key)).reduce((a,m)=>a+num(m.monto),0);if(v||key===month)meses.push([MESES[d.getMonth()][0].toUpperCase()+MESES[d.getMonth()].slice(1)+(key===month?corte:''),v])}
- const mx=Math.max(1,...meses.map(r=>r[1]));
- $('#cjMes').innerHTML=meses.map(([k,v])=>`<div class="cjm"><span>${esc(k)}</span><b>${money(v)}</b><div class="cjbar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div></div>`).join('');
+ const anoF=String(y),filas=[];let tI=0,tG=0;
+ for(let k=1;k<=12;k++){const key=`${anoF}-${pad(k)}`,ms2=S.caja.filter(m=>String(m.fecha).startsWith(key)),i2=ms2.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+num(m.monto),0),g2=ms2.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+num(m.monto),0);tI+=i2;tG+=g2;if(i2||g2||key===month)filas.push([k,i2,g2])}
+ const mxA=Math.max(1,...filas.map(r=>r[1]));
+ $('#cjAnoT').textContent=`Ingresos y gastos de ${anoF}`;
+ $('#cjMes').innerHTML=`<div class="ytab"><div class="yh"><span>Mes</span><span>Ingresos</span><span>Gastos</span><span>Utilidad</span></div>${filas.map(([k,i2,g2])=>`<div class="yr${`${anoF}-${pad(k)}`===month?' cur':''}"><span>${MESES[k-1][0].toUpperCase()+MESES[k-1].slice(1,3)}</span><b class="pos">${money(i2)}</b><b class="neg">${g2?'−'+money(g2):'$0'}</b><b>${money(i2-g2)}</b><i class="cjbar"><i style="width:${(i2/mxA*100).toFixed(1)}%"></i></i></div>`).join('')}<div class="yr ytot"><span>Total</span><b class="pos">${money(tI)}</b><b class="neg">${tG?'−'+money(tG):'$0'}</b><b>${money(tI-tG)}</b></div></div>`;
  const sorted=ms.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.creado).localeCompare(String(a.creado)));
  $('#movSum').textContent=`Ver movimientos del mes (${ms.length})`;
  let h='',last='';sorted.forEach(m=>{if(m.fecha!==last){last=m.fecha;h+=`<div class="daysep">${fLarga(m.fecha)}</div>`}
