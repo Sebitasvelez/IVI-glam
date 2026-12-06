@@ -76,6 +76,11 @@ aside{background:var(--panel);border-radius:20px;padding:20px}
 .muted{color:var(--muted)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .card{border:1px solid var(--line);border-radius:18px;padding:16px;cursor:pointer;background:var(--bg);text-align:start;display:block;width:100%;white-space:normal;min-height:0}
+.swr{position:relative;overflow:hidden;border-radius:18px}
+.swr .card{transition:transform .2s;touch-action:pan-y;transform:translateX(var(--dx,0px))}
+.swr.open .card{--dx:-96px}.swr.drag .card{transition:none}
+.swdel{position:absolute;inset-block:0;inset-inline-end:0;width:96px;border-radius:0;border:0;background:#b3261e;color:#fff;justify-content:center;flex-direction:column;gap:2px;font-size:13px;padding:0}
+.swdel:hover{border:0}
 .card b{font-size:18px;font-weight:600;display:block}
 .card .meta{color:var(--muted);font-size:14px}
 .stamps{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap}
@@ -128,7 +133,7 @@ dialog form{padding:22px;display:grid;gap:12px}
 @media(max-width:600px){.cita{grid-template-columns:64px minmax(0,1fr)}.cita .hora{font-size:22px}.two{grid-template-columns:1fr}.week button b{font-size:17px}
  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td:first-child{grid-column:1/-1}
  .hor{grid-template-columns:90px auto 1fr 1fr}}
-@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(prefers-reduced-motion:reduce){#toast,.swr .card{transition:none}}
 
 /* Estilo Rosa nube */
 :root{color-scheme:light;--bg:#fff;--panel:#fdf3f3;--ink:#3a2a2e;--muted:#9a8488;--rose:#c27e83;--rose2:#fbecec;--gold:#b8955a;--line:#f6e4e4;--pri:#cf868c;--soft:0 6px 18px #e7b7b926}
@@ -348,12 +353,12 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  </section>
 
  <section id="v-clientas" class="view" hidden>
-  <div class="bar"><h2>Clientas</h2><button class="primary" id="nuevaClienta">Nueva clienta</button></div>
+  <div class="bar"><h2>Clientas</h2><button class="sq" id="qBtn" aria-label="Buscar clienta" aria-expanded="false" aria-controls="qWrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="primary" id="nuevaClienta">Nueva clienta</button></div>
   <div class="cliTop">
    <div class="ctop"><h3>💬 Seguimiento</h3><p class="sum">Clientas atendidas hace 3 a 7 días. Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
    <div class="ctop"><h3>🎂 Cumpleañeras del mes</h3><div id="cumples"></div></div>
   </div>
-  <input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta" style="margin-bottom:10px">
+  <div id="qWrap" hidden style="margin-bottom:10px"><input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta"></div>
   <p class="sum" id="cliStats"></p>
   <div id="cliList" class="cards"></div>
  </section>
@@ -475,6 +480,12 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  </div>
  <p class="muted" id="abNota" style="margin:0;font-size:14px"></p>
  <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Confirmar y registrar abono</button></div>
+</form></dialog>
+
+<dialog id="dlgDelCli"><form method="dialog">
+ <h2 id="delCliT">¿Eliminar clienta?</h2>
+ <p class="muted" style="margin:0;font-size:14px">Se quitará de tu lista de clientas (sus citas se conservan). Esta acción no se puede deshacer.</p>
+ <div class="dfoot"><button value="x">Cancelar</button><button type="button" class="primary" style="background:#b3261e;border-color:#b3261e;color:#fff" data-act="delCliSi">Sí, eliminar</button></div>
 </form></dialog>
 
 <dialog id="dlgDescQ"><form method="dialog">
@@ -682,7 +693,7 @@ function renderClientas(){
  const l=all.filter(({c})=>!q||String(c.nombre).toLowerCase().includes(q)||String(c.telefono||'').includes(q)).sort((a,b)=>String(a.c.nombre).localeCompare(String(b.c.nombre),'es'));
  const act=all.filter(({i})=>i.last&&i.last.fecha>=addDays(t,-60)).length;
  $('#cliStats').textContent=`${S.clientes.length} clientas · ${act} vinieron en los últimos 60 días`;
- $('#cliList').innerHTML=l.length?l.map(({c,i})=>`<button class="card" data-act="editCli" data-id="${esc(c.id)}"><b>${esc(c.nombre)}</b><span class="meta">${esc(c.telefono||'sin teléfono')}</span>${stamps(i.visitas)}<span class="meta">${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}</span>${i.last?`<br><span class="meta">Último: ${esc(i.last.servicio_nombre)} · ${(n=>n===0?'hoy':n===1?'ayer':'hace '+n+' días')(Math.round((parse(t)-parse(i.last.fecha))/864e5))}</span>`:''}${i.next?`<br><span class="meta">Próxima cita: ${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</span>`:i.due?`<br><span class="meta" style="color:var(--rose)">Retoque ${i.due<t?'vencido':'sugerido'}: ${fCorta(i.due)}</span>`:''}</button>`).join('')
+ $('#cliList').innerHTML=l.length?l.map(({c,i})=>`<div class="swr"><button class="swdel" data-act="askDelCli" data-id="${esc(c.id)}" aria-label="Eliminar a ${esc(c.nombre)}" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>Eliminar</button><button class="card" data-act="editCli" data-id="${esc(c.id)}"><b>${esc(c.nombre)}</b><span class="meta">${esc(c.telefono||'sin teléfono')}</span>${stamps(i.visitas)}<span class="meta">${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}</span>${i.last?`<br><span class="meta">Último: ${esc(i.last.servicio_nombre)} · ${(n=>n===0?'hoy':n===1?'ayer':'hace '+n+' días')(Math.round((parse(t)-parse(i.last.fecha))/864e5))}</span>`:''}${i.next?`<br><span class="meta">Próxima cita: ${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</span>`:i.due?`<br><span class="meta" style="color:var(--rose)">Retoque ${i.due<t?'vencido':'sugerido'}: ${fCorta(i.due)}</span>`:''}</button></div>`).join('')
   :`<div class="empty">${q?'Ninguna clienta coincide con la búsqueda.':'Aún no hay clientas. Se crean solas al agendar una cita, o con "Nueva clienta".'}</div>`;
 }
 
@@ -868,7 +879,10 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 /* ---------- Acciones ---------- */
 function disarm(b){delete b.dataset.armed;if(b.dataset.txt)b.textContent=b.dataset.txt}
 function armed(b){if(b.dataset.armed)return true;b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>disarm(b),3500);return false}
+const dDC=$('#dlgDelCli');let delCliId=null,noClickUntil=0;
 document.addEventListener('click',async e=>{
+ if(Date.now()<noClickUntil&&e.target.closest('#cliList')){e.stopPropagation();e.preventDefault();return}
+ if(!e.target.closest('.swr.open'))document.querySelectorAll('.swr.open').forEach(w=>w.classList.remove('open'));
  if(!e.target.closest('.amenu'))document.querySelectorAll('.amenu-l:not([hidden])').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});
  const b=e.target.closest('[data-act]');if(!b)return;const{act,id}=b.dataset;
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
@@ -889,6 +903,8 @@ document.addEventListener('click',async e=>{
  else if(act==='cobrar'){const x=S.citas.find(x=>x.id===id);if(x)openCobro(x)}
  else if(act==='delCita'){if(armed(b)&&editCita){dC.close();await del('citas',editCita.id);toast('Cita borrada')}}
  else if(act==='editCli')openCli(cli(id));
+ else if(act==='askDelCli'){const c=cli(id);if(!c)return;delCliId=id;$('#delCliT').textContent=`¿Eliminar a ${c.nombre}?`;dDC.showModal()}
+ else if(act==='delCliSi'){dDC.close();const c=cli(delCliId);if(c){await del('clientes',c.id);toast('Clienta eliminada (sus citas se conservan)')}}
  else if(act==='citaPara'){const c=cli(id);dL.close();openCita(null,c)}
  else if(act==='delCli'){if(armed(b)&&editCli){dL.close();await del('clientes',editCli.id);toast('Clienta borrada (sus citas se conservan)')}}
  else if(act==='delMov'){if(armed(b))await del('caja',id)}
@@ -930,6 +946,15 @@ $('#dHoy').addEventListener('click',()=>{day=today();renderAgenda()});
 const shiftM=n=>{const[y,m]=month.split('-').map(Number),d=new Date(y,m-1+n,1);month=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;renderCaja()};
 $('#mPrev').addEventListener('click',()=>shiftM(-1));$('#mNext').addEventListener('click',()=>shiftM(1));
 $('#q').addEventListener('input',renderClientas);
+$('#qBtn').addEventListener('click',()=>{const w=$('#qWrap'),open=w.hidden;w.hidden=!open;$('#qBtn').setAttribute('aria-expanded',String(open));if(open)$('#q').focus();else{$('#q').value='';renderClientas()}});
+// Deslizar a la izquierda sobre una clienta para mostrar "Eliminar" (no borra hasta confirmar)
+const cl=$('#cliList');let sw=null;
+cl.addEventListener('pointerdown',e=>{const w=e.target.closest('.swr');if(!w||e.target.closest('.swdel'))return;document.querySelectorAll('.swr.open').forEach(o=>{if(o!==w)o.classList.remove('open')});sw={w,x:e.clientX,y:e.clientY,base:w.classList.contains('open')?-96:0,on:false}});
+cl.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+ if(!sw.on){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)){if(Math.abs(dy)>10)sw=null;return}sw.on=true;sw.w.classList.add('drag');sw.w.setPointerCapture?.(e.pointerId)}
+ sw.w.style.setProperty('--dx',Math.max(-96,Math.min(0,sw.base+dx))+'px')});
+const swEnd=e=>{if(!sw)return;const w=sw.w;if(sw.on){const dx=parseFloat(w.style.getPropertyValue('--dx'))||0;w.classList.remove('drag');w.style.removeProperty('--dx');w.classList.toggle('open',dx<-48);noClickUntil=Date.now()+350}sw=null};
+cl.addEventListener('pointerup',swEnd);cl.addEventListener('pointercancel',swEnd);
 const VIEWS=['agenda','clientas','caja','ajustes'];
 function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
