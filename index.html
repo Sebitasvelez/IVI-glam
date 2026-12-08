@@ -456,7 +456,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <label class="cliRow">Servicio<select name="servicio_id"></select></label>
  <div class="two">
   <label>Fecha<input name="fecha" type="date" required></label>
-  <label>Hora<input name="hora" type="time" required step="900"></label>
+  <label>Hora<input name="hora" type="time" required></label>
  </div>
  <div class="two">
   <label class="cliRow">Precio total $<input name="precio" type="number" step="0.01" min="0" inputmode="decimal"></label>
@@ -468,6 +468,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  </div>
  <label>Notas<textarea name="notas" placeholder="Diseño, curvatura, abono recibido…"></textarea></label>
  <p class="warn" id="citaWarn"></p>
+ <p class="muted" id="citaFuera" style="margin:0;font-size:13px" hidden></p>
  <div class="dfoot"><button type="button" class="left" id="citaDel" data-act="delCita">Borrar</button><button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></div>
 </form></dialog>
 
@@ -791,16 +792,27 @@ function openCita(x,pre){
  fC.notas.value=x?.notas||'';fC.abono.value=x&&num(x.abono)?x.abono:'';
  $('#citaDel').hidden=!x;disarm($('#citaDel'));tipoCita();checkOverlap();dC.showModal();
 }
-function checkOverlap(){
+function redondea15(){const v=fC.hora.value;if(!v)return;const m=Math.round(toMin(v)/15)*15%1440;const r=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(r!==v.slice(0,5))fC.hora.value=r}
+function cruce(){
+ if(!OCUPA({estado:fC.estado.value}))return null;
  const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);
- const o=S.citas.find(x=>x.id!==editCita?.id&&x.fecha===fC.fecha.value&&OCUPA(x)&&(()=>{const xa=toMin(x.hora),xb=xa+num(x.duracion||60);return a<xb&&xa<b})());
- $('#citaWarn').textContent=o?`Ojo: se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} a las ${hh(o.hora)}.`:'';
+ return S.citas.find(x=>x.id!==editCita?.id&&x.fecha===fC.fecha.value&&OCUPA(x)&&(()=>{const xa=toMin(x.hora),xb=xa+num(x.duracion||60);return a<xb&&xa<b})())||null;
+}
+function checkOverlap(){
+ const o=cruce();
+ $('#citaWarn').textContent=o?`Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (${hh(o.hora)}). Cambia la hora para poder guardar.`:'';
+ const f=$('#citaFuera'),d=fC.fecha.value?new Date(fC.fecha.value+'T12:00').getDay():null,r=d==null?null:(S.ajustes.horario||{})[d];
+ let fuera=false;if(fC.hora.value&&d!=null){const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);fuera=!Array.isArray(r)||a<toMin(r[0])||b>toMin(r[1])}
+ f.hidden=!fuera||fC.estado.value==='bloqueo';f.textContent=fuera?(Array.isArray(r)?'Fuera del horario normal. Solo tú puedes agendar a esta hora.':`Los ${DIAS[d]} no se atiende en línea. Solo tú puedes agendar este día.`):'';
+ return o;
 }
 fC.estado.addEventListener('change',tipoCita);
 fC.servicio_id.addEventListener('change',()=>{const s=serv(fC.servicio_id.value);fC.precio.value=s?.precio??'';fC.duracion.value=s?.duracion||60;checkOverlap()});
-['fecha','hora','duracion'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
+fC.hora.addEventListener('change',redondea15);
+['fecha','hora','duracion','estado'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
 fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c)fC.telefono.value=c.telefono||''});
 fC.addEventListener('submit',async e=>{e.preventDefault();
+ redondea15();const oc=checkOverlap();if(oc){toast('No se guardó: se cruza con otra cita. Cambia la hora.');$('#citaWarn').scrollIntoView({block:'center'});return}
  const abonoPrev=num(editCita?.abono),abonoNuevo=num(fC.abono.value);
  const base={abono:abonoNuevo,fecha:fC.fecha.value,hora:fC.hora.value,duracion:num(fC.duracion.value)||60,estado:fC.estado.value,notas:fC.notas.value.trim()||null};
  let x;
