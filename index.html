@@ -459,11 +459,11 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <label>Hora<input name="hora" type="time" required></label>
  </div>
  <div class="two">
-  <label class="cliRow">Precio total $<input name="precio" type="number" step="0.01" min="0" inputmode="decimal"></label>
+  <label class="cliRow">Precio total $<input name="precio" type="text" inputmode="decimal" autocomplete="off" pattern="\d+([.,]\d{1,2})?" title="Ej: 12.50"></label>
   <label>Duración (min)<input name="duracion" type="number" step="5" min="5" inputmode="numeric" required></label>
  </div>
  <div class="two cliRow">
-  <label>Abono recibido $<input name="abono" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0"></label>
+  <label>Abono recibido $<input name="abono" type="text" inputmode="decimal" autocomplete="off" pattern="\d+([.,]\d{1,2})?" title="Ej: 12.50" placeholder="0"></label>
   <label>Abono pagado con<select name="abono_metodo"></select></label>
  </div>
  <label>Notas<textarea name="notas" placeholder="Diseño, curvatura, abono recibido…"></textarea></label>
@@ -476,7 +476,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <h2>Confirmar cita</h2>
  <p class="muted" id="abInfo" style="margin:0"></p>
  <div class="two">
-  <label>Abono recibido $<input name="monto" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+  <label>Abono recibido $<input name="monto" type="text" inputmode="decimal" autocomplete="off" pattern="\d+([.,]\d{1,2})?" title="Ej: 12.50" required></label>
   <label>Forma de pago<select name="metodo"></select></label>
  </div>
  <p class="muted" id="abNota" style="margin:0;font-size:14px"></p>
@@ -517,7 +517,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <label>Otro servicio adicional (opcional)<select name="serv2"></select></label>
  <div class="calc" id="cobroCalc"></div>
  <div class="two">
-  <label>Monto a cobrar ahora $<input name="monto" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+  <label>Monto a cobrar ahora $<input name="monto" type="text" inputmode="decimal" autocomplete="off" pattern="\d+([.,]\d{1,2})?" title="Ej: 12.50" required></label>
   <label>Forma de pago<select name="metodo"></select></label>
  </div>
  <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Cobrar y registrar en caja</button></div>
@@ -542,7 +542,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <h2>Registrar movimiento</h2>
  <div class="seg"><label><input type="radio" name="tipo" value="ingreso" checked> Entrada</label><label><input type="radio" name="tipo" value="egreso"> Salida</label></div>
  <div class="two">
-  <label>Monto $<input name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+  <label>Monto $<input name="monto" type="text" inputmode="decimal" autocomplete="off" pattern="\d+([.,]\d{1,2})?" title="Ej: 12.50" required></label>
   <label>Fecha<input name="fecha" type="date" required></label>
  </div>
  <label>Concepto<input name="concepto" required placeholder="p. ej. Pegamento y pestañas"></label>
@@ -567,7 +567,8 @@ const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
 const today=()=>ymd(new Date());
-const num=v=>Number(v)||0;
+const r2=v=>String(Math.round(num(v)*100)/100);
+const num=v=>Number(typeof v==='string'?v.trim().replace(/\s/g,'').replace(',','.'):v)||0;
 const hh=h=>String(h||'').slice(0,5);
 const money=n=>{n=num(n);return (n<0?'-$':'$')+(Math.abs(n)%1?Math.abs(n).toFixed(2):Math.abs(n))};
 const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -757,7 +758,7 @@ function renderAjustes(){
   tb.innerHTML=l.map(s=>`<details class="svcard" data-id="${esc(s.id)}" ${svOpen.has(s.id)?'open':''}><summary><b>${esc(s.nombre)}</b><span>${money(s.precio)} · ${durTxt(num(s.duracion))}${s.online?'':' · solo estudio'}</span></summary><div class="svb">
    <label class="full">Nombre del servicio<input data-f="nombre" value="${esc(s.nombre)}"></label>
    <label>Categoría<select data-f="categoria">${['Pestañas','Cejas','Alisados','Cabello','Otros'].map(o=>`<option ${o===s.categoria?'selected':''}>${o}</option>`).join('')}</select></label>
-   <label>Precio ($)<input data-f="precio" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(s.precio)}"></label>
+   <label>Precio ($)<input data-f="precio" type="text" inputmode="decimal" autocomplete="off" pattern="\\d+([.,]\\d{1,2})?" title="Ej: 12.50" value="${esc(s.precio)}"></label>
    <label>Duración (minutos)<input data-f="duracion" type="number" step="5" min="5" inputmode="numeric" value="${esc(s.duracion)}"></label>
    <label>Retoque cada (días)<input data-f="retoque" type="number" min="0" inputmode="numeric" value="${esc(s.retoque)}"></label>
    <label class="chk"><input data-f="online" type="checkbox" ${s.online?'checked':''}> Mostrar en reservas en línea</label>
@@ -840,7 +841,7 @@ function calcCobro(){
  cobroTotal=cobroCambio?num(s1?.precio)+num(s2?.precio):num(x.precio);
  const ab=num(x.abono),sal=Math.max(0,cobroTotal-ab),favor=Math.max(0,ab-cobroTotal);
  $('#cobroCalc').innerHTML=`<div class="mini">Valor del servicio${cobroCambio&&x.servicio_nombre?` <span>(agendado: ${esc(x.servicio_nombre)} ${money(x.precio)})</span>`:''}<b>${money(cobroTotal)}</b></div>${ab?`<div class="mini">Abono ya recibido<b class="pos">− ${money(ab)}</b></div>`:''}<div class="mini"><strong>Saldo a cobrar</strong><b>${money(sal)}</b></div>${favor?`<p class="warn">El abono supera el nuevo servicio: quedan ${money(favor)} a favor de la clienta. Anótalo en su ficha o devuélvelo.</p>`:''}`;
- fP.monto.value=sal;
+ fP.monto.value=r2(sal);
 }
 function openCobro(x){cobroCita=x;cobroCambio=false;$('#cobroInfo').textContent=`${x.cliente_nombre} · ${fLarga(x.fecha)}`;
  servOpts(fP.serv1,x.servicio_id,false);if(!x.servicio_id)fP.serv1.insertAdjacentHTML('afterbegin',`<option value="" selected>${esc(x.servicio_nombre||'Servicio agendado')} · ${money(x.precio)}</option>`);
@@ -882,7 +883,7 @@ const dM=$('#dlgMov'),fM=$('#fMov');
 fM.metodo.innerHTML=METODOS.map(m=>`<option>${m}</option>`).join('');
 const setCats=()=>{fM.categoria.innerHTML=(fM.tipo.value==='egreso'?CAT_OUT:CAT_IN).map(m=>`<option>${m}</option>`).join('')};
 fM.addEventListener('change',e=>{if(e.target.name==='tipo')setCats()});
-fM.addEventListener('submit',async e=>{e.preventDefault();dM.close();
+fM.addEventListener('submit',async e=>{e.preventDefault();if(num(fM.monto.value)<=0){toast('Escribe un monto mayor a 0');return}dM.close();
  const r=await put('caja',{tipo:fM.tipo.value,monto:num(fM.monto.value),concepto:fM.concepto.value.trim(),categoria:fM.categoria.value,metodo:fM.metodo.value,fecha:fM.fecha.value});
  if(r){month=r.fecha.slice(0,7);render();toast('Movimiento guardado')}});
 
@@ -1003,7 +1004,7 @@ const dAb=$('#dlgAbono'),fAb=$('#fAbono'),dD=$('#dlgDesc'),dQ=$('#dlgDescQ');let
 fAb.metodo.innerHTML=METODOS.map(m=>`<option ${m==='Transferencia'?'selected':''}>${m}</option>`).join('');
 function openAbono(x){abCita=x;$('#dlgAviso').open&&$('#dlgAviso').close();const ya=num(x.abono),sug=Math.max(0,abono50(x)-ya);
  $('#abInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)} · ${money(x.precio)}`;
- fAb.monto.value=sug;$('#abNota').textContent=ya?`Ya tenía ${money(ya)} abonado. Pon 0 si no recibiste más.`:`Sugerido: 50% del valor (${money(abono50(x))}).`;dAb.showModal()}
+ fAb.monto.value=r2(sug);$('#abNota').textContent=ya?`Ya tenía ${money(ya)} abonado. Pon 0 si no recibiste más.`:`Sugerido: 50% del valor (${money(abono50(x))}).`;dAb.showModal()}
 fAb.addEventListener('submit',async e=>{e.preventDefault();const x=abCita,m=num(fAb.monto.value),met=fAb.metodo.value;dAb.close();
  const r=await upd('citas',x.id,{estado:'confirmada',abono:num(x.abono)+m});if(!r)return;
  if(m>0)await put('caja',{tipo:'ingreso',monto:m,concepto:`Abono · ${r.servicio_nombre} · ${r.cliente_nombre}`,categoria:'Abonos',metodo:met,fecha:today(),cita_id:r.id});
