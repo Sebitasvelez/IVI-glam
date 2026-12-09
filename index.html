@@ -676,8 +676,8 @@ function renderAgenda(){
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
  $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}${menuAbono(x)}</div></div>`}).join('');
- const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
- $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}</div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
+ const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&!i.last.retoque_ok&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
+ $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.last.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const hc=S.caja.filter(m=>m.fecha===t),hi=hc.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+num(m.monto),0),he=hc.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+num(m.monto),0);
  $('#hoyCaja').innerHTML=`<div class="hr">Entró<b class="pos">${money(hi)}</b></div><div class="hr">Salió<b class="neg">${money(he)}</b></div><div class="hr tot">Saldo<b>${money(hi-he)}</b></div>`;
 }
@@ -900,6 +900,7 @@ document.addEventListener('click',async e=>{
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
+ else if(act==='retOk'){const x=S.citas.find(x=>x.id===id);if(x){put('citas',{...x,retoque_ok:new Date().toISOString()});toast('Quitada de retoques')}}
  else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()})}}
  else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(x)openAbono(x)}
  else if(act==='abMenu'){const l=b.nextElementSibling,ab=l.hidden;document.querySelectorAll('.amenu-l').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});l.hidden=!ab;b.setAttribute('aria-expanded',String(ab))}
