@@ -688,7 +688,7 @@ function renderClientas(){
  $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
  const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
  const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
- const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=3).sort((a,b)=>byFH(b,a));
+ const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=(x.fecha<'2026-12-09'?7:3)).sort((a,b)=>byFH(b,a));
  $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
  const q=$('#q').value.trim().toLowerCase(),t=today();
  const all=S.clientes.map(c=>({c,i:info(c)}));
