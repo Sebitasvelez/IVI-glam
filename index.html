@@ -718,11 +718,10 @@ function renderCaja(){
   <div class="er tot"><span>Utilidad</span><b class="${ut<0?'neg':''}">${money(ut)}</b></div>`;
  const act=S.citas.filter(x=>String(x.fecha).startsWith(month)&&ACTIVA(x)).sort(byFH);
  const cf=act.filter(x=>x.estado==='confirmada'),pe=act.filter(x=>x.estado==='pendiente');
- const sCf=cf.reduce((a,x)=>a+saldo(x),0),aCf=cf.reduce((a,x)=>a+num(x.abono),0),sPe=pe.reduce((a,x)=>a+saldo(x),0);
+ const sCf=cf.reduce((a,x)=>a+saldo(x),0),sPe=pe.reduce((a,x)=>a+saldo(x),0);
  const lista=l=>l.length?`<div class="dl">${l.map(x=>{return `<div class="er" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.cliente_nombre)}<small>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(x.servicio_nombre)}${num(x.abono)?' · abonó '+money(x.abono):' · sin abono'}</small></span><b>${money(saldo(x))}</b></div><div class="acts"><button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button></div></div>`}).join('')}</div>`:'<div class="dl"><p class="muted" style="margin:8px 0">No hay citas en este grupo.</p></div>';
  const det=(id,tit,sub,val,l)=>`<details data-k="${id}" ${cjOpen.has(id)?'open':''}><summary class="er"><span><span class="lbl">${tit}</span><small>${sub}</small></span><b>${money(val)}</b></summary>${lista(l)}</details>`;
  $('#cjVi').innerHTML=det('cf','Saldos de citas confirmadas',`${cf.length} cita${cf.length===1?'':'s'} · toca para ver a quién cobrar`,sCf,cf)
-  +`<div class="er"><span>Abonos ya recibidos de esas citas<small>dinero en caja por servicios aún no hechos</small></span><b>${money(aCf)}</b></div>`
   +`<div class="er tot"><span>Proyección de cierre<small>ingresos ${money(ti)} + saldos ${money(sCf)}</small></span><b>${money(ti+sCf)}</b></div>`
   +(pe.length?det('pe','Pendientes sin confirmar',`${pe.length} cita${pe.length===1?'':'s'} · no se suman a la proyección`,sPe,pe):'');
  const anoF=String(y),filas=[];let tI=0,tG=0;
