@@ -146,7 +146,9 @@ nav button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:var(-
 h2{font-weight:500}
 h3{color:#c98a8e;font-weight:600}
 button,.btn{border-color:#f0d6d7;color:#b06f74;font-weight:500}
-button:hover,.btn:hover{border-color:#e3a6aa;background:#fff8f8}
+@media (hover:hover){button:hover,.btn:hover{border-color:#e3a6aa;background:#fff8f8}}
+button[data-armed],button[data-armed]:hover,button[data-armed]:active{background:#a83444!important;border-color:#a83444!important;color:#fff!important}
+.swdel,.swdel:hover,.swdel:active{background:#b3261e;color:#fff}
 .primary,.primary:hover{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600;box-shadow:0 6px 16px #cf868c40}
 .wa{border-color:#f0d6d7;color:#b06f74}
 .wa.primary{color:#fff;border-color:var(--pri)}
