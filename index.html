@@ -606,7 +606,7 @@ const fLarga=s=>{const d=parse(s);return `${DIAS[d.getDay()]} ${d.getDate()} de 
 const toMin=h=>{const[a,b]=String(h||'0:0').split(':').map(Number);return a*60+(b||0)};
 const byFH=(a,b)=>(a.fecha+hh(a.hora)).localeCompare(b.fecha+hh(b.hora));
 const ESTADOS={pendiente:'Pendiente',confirmada:'Confirmada',completada:'Completada',cancelada:'Cancelada',no_asistio:'No asistió',bloqueo:'Bloqueado'};
-const METODOS=['Efectivo','Transferencia','Deuna','Tarjeta'];
+const METODOS=['Efectivo','Transferencia'];
 const cobrado=x=>num(x.pagado)+num(x.abono),saldo=x=>Math.max(0,num(x.precio)-num(x.abono));
 const CAT_IN=['Servicios','Abonos','Venta de productos','Cursos','Colaboraciones con marcas','Otros ingresos'];
 const CAT_OUT=['Insumos y materiales','Arriendo','Servicios básicos','Publicidad','Equipos','Capacitación','Transporte','Sueldos','Otros gastos'];
