@@ -372,7 +372,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <p class="sum" id="segStats"></p>
   <div class="cliTop">
    <div class="ctop"><h3>💬 Cómo les fue <b class="tabn" id="segN1" hidden></b></h3><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
-   <div class="ctop"><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><p class="sum">Clientas a las que les toca retoque esta semana o ya se les venció (hasta 3 semanas). Escríbeles para separar turno; toca ✕ para quitarla de la lista.</p><div id="retoques"></div></div>
+   <div class="ctop"><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><p class="sum">Según todas las citas realizadas: clientas de pelo a pelo, lifting o laminado de cejas a las que les toca retoque esta semana o ya se les pasó, y que no tienen cita agendada. Escríbeles para separar turno; toca ✕ para quitarla de la lista.</p><div id="retoques"></div></div>
   </div>
  </section>
 
@@ -626,12 +626,21 @@ const nombre1=n=>String(n||'').trim().split(/\s+/)[0];
 const serv=id=>S.servicios.find(s=>s.id===id);
 const cli=id=>S.clientes.find(c=>c.id===id);
 
+/* días de retoque de una cita: el menor entre sus servicios con retoque (citas con varios servicios guardan los nombres juntos) */
+/* Sebas: solo laminado de cejas, lifting y pelo a pelo llevan retoque. Se busca la palabra en el nombre de la cita
+   (las citas viejas o con varios servicios guardan nombres cortos o juntos); los días salen de Ajustes > Servicios. */
+const RETOQUE_KW=[['laminado',30],['lifting',30],['pelo a pelo',15]];
+function retoqueDe(x){const n=(String(x.servicio_nombre||'')+' '+String(serv(x.servicio_id)?.nombre||'')).toLowerCase();
+ const ds=RETOQUE_KW.filter(([k])=>n.includes(k)).map(([k,def])=>{const s=S.servicios.find(s=>String(s.nombre).toLowerCase().includes(k)&&num(s.retoque)>0);return s?num(s.retoque):def});
+ return ds.length?Math.min(...ds):0}
 function info(c){
  const cs=S.citas.filter(x=>x.cliente_id===c.id),t=today();
  const done=cs.filter(x=>x.estado==='completada').sort(byFH),last=done[done.length-1];
  const next=cs.filter(x=>x.fecha>=t&&ACTIVA(x)).sort(byFH)[0];
- let due=null;if(last){const r=num(serv(last.servicio_id)?.retoque);if(r)due=addDays(last.fecha,r)}
- return{cs,done,last,next,due,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
+ const retiro=done.filter(x=>/retiro/i.test(String(x.servicio_nombre))).pop(); /* después de un retiro de pestañas no hay retoque de pelo a pelo */
+ const rlast=done.filter(x=>retoqueDe(x)&&(!retiro||byFH(x,retiro)>0)).pop();
+ let due=null;if(rlast)due=addDays(rlast.fecha,retoqueDe(rlast));
+ return{cs,done,last,next,due,rlast,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
 }
 function stamps(v){const m=Math.max(2,num(S.ajustes.meta)||6),k=v%m;let h='<div class="stamps" aria-label="'+k+' de '+m+' sellos">';for(let i=0;i<m;i++)h+=`<i class="${i<k?'on':''}"></i>`;return h+'</div>'}
 const msgRecordatorio=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te recordamos tu cita de ${x.servicio_nombre} en IVI Glam Studio el ${fLarga(x.fecha)} a las ${hh(x.hora)}. Por favor confírmanos respondiendo este mensaje. ¡Te esperamos!`;
@@ -702,8 +711,11 @@ function renderSeguimiento(){
  const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
  const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=(x.fecha<'2026-12-09'?7:3)).sort((a,b)=>byFH(b,a));
  $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
- const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&!i.last.retoque_ok&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
- $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.last.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
+ const telK=c=>{const d=String(c.telefono||'').replace(/\D/g,'').slice(-9);return d.length===9?d:'id'+c.id};
+ const todas=S.clientes.map(c=>({c,i:info(c)})),porTel={};
+ todas.forEach(o=>{const k=telK(o.c);(porTel[k]=porTel[k]||[]).push(o)}); /* misma clienta guardada dos veces (mismo teléfono): cuenta su cita más reciente */
+ const rs=todas.filter(({c,i})=>i.due&&!i.next&&!i.rlast.retoque_ok&&i.due<=addDays(t,7)&&porTel[telK(c)].every(o=>o.c===c||(!o.i.next&&(!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)))).sort((a,b)=>a.i.due.localeCompare(b.i.due));
+ $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rlast.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.rlast.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const tot=sg.length+rs.length;
  [['#segN',tot],['#segN1',sg.length],['#segN2',rs.length]].forEach(([k,n])=>{$(k).hidden=!n;$(k).textContent=n});
  $('#segStats').textContent=tot?`${tot} pendiente${tot===1?'':'s'}: ${sg.length} por preguntar cómo les fue y ${rs.length} retoque${rs.length===1?'':'s'} por agendar.`:'Todo al día ✨';
