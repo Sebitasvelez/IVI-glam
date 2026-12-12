@@ -227,7 +227,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .cjtop .cjhero b{font-size:clamp(30px,8vw,48px)}
 .cliTop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:4px 0 16px}
 .ctop{border:1px solid #f0d6d7;border-radius:22px;padding:14px 16px;background:#fff;box-shadow:var(--soft)}
-.ctop h3{margin:0 0 4px}.ctop .sum{margin:0 0 8px;font-size:14px}
+.ctop h3{margin:0 0 4px}
+nav button{position:relative}
+nav .tabn{position:absolute;top:0;right:0;min-width:17px;padding:0 4px;margin:0;font-size:11px;line-height:17px}
+@media(max-width:560px){nav{gap:0;justify-content:space-between}nav button{padding:8px 9px;font-size:14.5px}}
+@media(max-width:385px){nav button{padding:8px 6px;font-size:13.5px}}
+.tabn{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#e3a6aa;color:#fff;font:600 12px/20px Jost,sans-serif;text-align:center;vertical-align:middle}.ctop .sum{margin:0 0 8px;font-size:14px}
 .ajs{display:grid;gap:10px;max-width:760px;margin-top:14px}
 .aj{border:1px solid #f0d6d7;border-radius:22px;background:#fff;box-shadow:var(--soft)}
 .aj>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:64px}
@@ -327,6 +332,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <nav role="tablist">
   <button role="tab" data-view="agenda" aria-selected="true">Agenda</button>
   <button role="tab" data-view="clientas" aria-selected="false">Clientas</button>
+  <button role="tab" data-view="seguimiento" aria-selected="false">Seguimiento<b class="tabn" id="segN" hidden></b></button>
   <button role="tab" data-view="caja" aria-selected="false">Caja</button>
   <button role="tab" data-view="ajustes" aria-selected="false">Ajustes</button>
  </nav>
@@ -343,14 +349,11 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    <button class="primary" id="nuevaCita">Nueva cita</button>
   </div>
   <details class="calbox" id="calbox"><summary><span id="calSum"></span><i aria-hidden="true">▾</i></summary><div class="mes" id="mes"></div></details>
-  <div class="grid2">
+  <div>
    <div>
     <div id="onlineBox" class="onbox"><h3>Reservas en línea por confirmar <b id="onN"></b></h3><div id="online"></div></div>
     <h3 id="dayH" style="margin-top:6px"></h3><p class="sum" id="daySum"></p><div id="dayList"></div>
    </div>
-   <aside>
-    <h3>Retoques por agendar</h3><div id="retoques"></div>
-   </aside>
   </div>
  </section>
 
@@ -358,11 +361,19 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <div class="bar"><h2>Clientas</h2><button class="sq" id="qBtn" aria-label="Buscar clienta" aria-expanded="false" aria-controls="qWrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="primary" id="nuevaClienta">Nueva clienta</button><button class="sm" id="cliExcel" style="margin-left:8px">⬇ Excel</button></div>
   <div class="cliTop">
    <div class="ctop"><h3>🎂 Cumpleañeras del mes</h3><div id="cumples"></div></div>
-   <div class="ctop"><h3>💬 Seguimiento</h3><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
   </div>
   <div id="qWrap" hidden style="margin-bottom:10px"><input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta"></div>
   <p class="sum" id="cliStats"></p>
   <div id="cliList" class="cards"></div>
+ </section>
+
+ <section id="v-seguimiento" class="view" hidden>
+  <div class="bar"><h2>Seguimiento</h2></div>
+  <p class="sum" id="segStats"></p>
+  <div class="cliTop">
+   <div class="ctop"><h3>💬 Cómo les fue <b class="tabn" id="segN1" hidden></b></h3><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
+   <div class="ctop"><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><p class="sum">Clientas a las que les toca retoque esta semana o ya se les venció (hasta 3 semanas). Escríbeles para separar turno; toca ✕ para quitarla de la lista.</p><div id="retoques"></div></div>
+  </div>
  </section>
 
  <section id="v-caja" class="view" hidden>
@@ -679,20 +690,28 @@ function renderAgenda(){
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
  $('#online').innerHTML=on.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}${cumpleMes(c,x.fecha)?' 🎂':''}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span>${cumpleMes(c,x.fecha)?`<br><span style="color:#8a5a2b">Cumple años este mes (${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]})</span>`:''}</div><div class="acts">${waBtn(c.telefono,msgAbono(x),'WhatsApp')}${menuAbono(x)}</div></div>`}).join('');
- const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&!i.last.retoque_ok&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
- $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.last.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const hc=S.caja.filter(m=>m.fecha===t),hi=hc.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+num(m.monto),0),he=hc.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+num(m.monto),0);
  $('#hoyCaja').innerHTML=`<div class="hr">Entró<b class="pos">${money(hi)}</b></div><div class="hr">Salió<b class="neg">${money(he)}</b></div><div class="hr tot">Saldo<b>${money(hi-he)}</b></div>`;
+}
+
+/* ---------- Seguimiento ---------- */
+function renderSeguimiento(){
+ const t=today();
+ const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
+ const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
+ const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=(x.fecha<'2026-12-09'?7:3)).sort((a,b)=>byFH(b,a));
+ $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
+ const rs=S.clientes.map(c=>({c,i:info(c)})).filter(({i})=>i.due&&!i.next&&!i.last.retoque_ok&&i.due<=addDays(t,7)&&i.due>=addDays(t,-21)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
+ $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.last.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💖 ya te toca el retoque de tus ${String(i.last.servicio_nombre).toLowerCase()} en IVI Glam Studio. ¿Te separo un turno esta semana?`,'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.last.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
+ const tot=sg.length+rs.length;
+ [['#segN',tot],['#segN1',sg.length],['#segN2',rs.length]].forEach(([k,n])=>{$(k).hidden=!n;$(k).textContent=n});
+ $('#segStats').textContent=tot?`${tot} pendiente${tot===1?'':'s'}: ${sg.length} por preguntar cómo les fue y ${rs.length} retoque${rs.length===1?'':'s'} por agendar.`:'Todo al día ✨';
 }
 
 /* ---------- Clientas ---------- */
 function renderClientas(){
  const mm=today().slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
  $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
- const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
- const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
- const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=(x.fecha<'2026-12-09'?7:3)).sort((a,b)=>byFH(b,a));
- $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
  const q=$('#q').value.trim().toLowerCase(),t=today();
  const all=S.clientes.map(c=>({c,i:info(c)}));
  const l=all.filter(({c})=>!q||String(c.nombre).toLowerCase().includes(q)||String(c.telefono||'').includes(q)).sort((a,b)=>String(a.c.nombre).localeCompare(String(b.c.nombre),'es'));
@@ -777,7 +796,7 @@ function renderAjustes(){
  $('#equipo').innerHTML=S.admins.map(a=>`<div class="mini">${esc(a.email)}<button class="sm" data-act="delAdmin" data-id="${esc(a.email)}">Quitar</button></div>`).join('');
 }
 
-function render(){if(!dentro)return;renderAgenda();renderClientas();renderCaja();renderAjustes()}
+function render(){if(!dentro)return;renderAgenda();renderClientas();renderSeguimiento();renderCaja();renderAjustes()}
 let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,150)};
 
 /* ---------- Diálogos ---------- */
@@ -1006,7 +1025,7 @@ cl.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e
  sw.w.style.setProperty('--dx',Math.max(-96,Math.min(0,sw.base+dx))+'px')});
 const swEnd=e=>{if(!sw)return;const w=sw.w;if(sw.on){const dx=parseFloat(w.style.getPropertyValue('--dx'))||0;w.classList.remove('drag');w.style.removeProperty('--dx');w.classList.toggle('open',dx<-48);noClickUntil=Date.now()+350}sw=null};
 cl.addEventListener('pointerup',swEnd);cl.addEventListener('pointercancel',swEnd);
-const VIEWS=['agenda','clientas','caja','ajustes'];
+const VIEWS=['agenda','clientas','seguimiento','caja','ajustes'];
 function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 const h0=location.hash.slice(1);if(VIEWS.includes(h0))show(h0);
