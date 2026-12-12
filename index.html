@@ -465,6 +465,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <label>Clienta<input name="cliente" list="dlCli" autocomplete="off"></label>
   <label>Teléfono<input name="telefono" type="tel" inputmode="tel" placeholder="09…"></label>
  </div>
+ <label class="cliRow">Fecha de nacimiento <small class="muted">(opcional, se guarda en la clienta)</small><input name="cumple" type="date"></label>
  <datalist id="dlCli"></datalist>
  <label class="cliRow">Servicio<select name="servicio_id"></select></label>
  <div class="two">
@@ -808,7 +809,7 @@ function openCita(x,pre){
  $('#dlCli').innerHTML=S.clientes.map(c=>`<option value="${esc(c.nombre)}"></option>`).join('');
  const c=x?cli(x.cliente_id):pre;fillServ(fC.servicio_id,x?.servicio_id);
  fC.estado.value=x?.estado||'pendiente';
- fC.cliente.value=x&&x.estado!=='bloqueo'?x.cliente_nombre:(pre?.nombre||'');fC.telefono.value=c?.telefono||'';
+ fC.cliente.value=x&&x.estado!=='bloqueo'?x.cliente_nombre:(pre?.nombre||'');fC.telefono.value=c?.telefono||'';fC.cumple.value=c?.cumple||'';
  fC.fecha.value=x?.fecha||day;fC.hora.value=x?hh(x.hora):'10:00';
  const s=serv(fC.servicio_id.value);fC.precio.value=x?x.precio:(s?.precio??'');fC.duracion.value=x?x.duracion:(s?.duracion||60);
  fC.notas.value=x?.notas||'';fC.abono.value=x&&num(x.abono)?x.abono:'';
@@ -822,7 +823,7 @@ function cruce(){
 }
 function cumpleMes(c,fecha){return c&&c.cumple&&fecha&&String(c.cumple).slice(5,7)===String(fecha).slice(5,7)}
 function cumpleTxt(c){const d=parse(c.cumple);return `🎂 ${esc(nombre1(c.nombre))} está de cumpleaños este mes (${d.getDate()} de ${MESES[d.getMonth()]}).`}
-function checkCumple(){const n=fC.cliente.value.trim().toLowerCase(),c=n&&fC.estado.value!=='bloqueo'?S.clientes.find(c=>String(c.nombre).toLowerCase()===n):null,e=$('#citaCumple'),on=cumpleMes(c,fC.fecha.value);e.hidden=!on;e.innerHTML=on?cumpleTxt(c):'';return on?c:null}
+function checkCumple(){const n=fC.cliente.value.trim().toLowerCase(),c0=n&&fC.estado.value!=='bloqueo'?S.clientes.find(c=>String(c.nombre).toLowerCase()===n):null,c=n&&fC.estado.value!=='bloqueo'&&(fC.cumple.value||c0?.cumple)?{...(c0||{nombre:fC.cliente.value.trim()}),cumple:fC.cumple.value||c0.cumple}:null,e=$('#citaCumple'),on=cumpleMes(c,fC.fecha.value);e.hidden=!on;e.innerHTML=on?cumpleTxt(c):'';return on?c:null}
 function checkOverlap(){checkCumple();
  const o=cruce();
  $('#citaWarn').textContent=o?`Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (${hh(o.hora)}). Cambia la hora para poder guardar.`:'';
@@ -836,7 +837,8 @@ fC.cliente.addEventListener('input',checkCumple);fC.cliente.addEventListener('ch
 fC.servicio_id.addEventListener('change',()=>{const s=serv(fC.servicio_id.value);fC.precio.value=s?.precio??'';fC.duracion.value=s?.duracion||60;checkOverlap()});
 fC.hora.addEventListener('change',redondea15);
 ['fecha','hora','duracion','estado'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
-fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c)fC.telefono.value=c.telefono||''});
+fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c){fC.telefono.value=c.telefono||'';fC.cumple.value=c.cumple||''}checkCumple()});
+fC.cumple.addEventListener('change',checkCumple);
 fC.addEventListener('submit',async e=>{e.preventDefault();
  redondea15();const oc=checkOverlap();const cuC=checkCumple();if(!oc&&cuC)setTimeout(()=>toast(`🎂 ${nombre1(cuC.nombre)} cumple años este mes`),900);if(oc){toast('No se guardó: se cruza con otra cita. Cambia la hora.');$('#citaWarn').scrollIntoView({block:'center'});return}
  const abonoPrev=num(editCita?.abono),abonoNuevo=num(fC.abono.value);
@@ -846,8 +848,9 @@ fC.addEventListener('submit',async e=>{e.preventDefault();
  else{
   const n=fC.cliente.value.trim();if(!n)return;const tel=fC.telefono.value.trim();
   let c=S.clientes.find(c=>String(c.nombre).toLowerCase()===n.toLowerCase());
-  if(!c)c=await put('clientes',{nombre:n,telefono:tel||null});
-  else if(tel&&tel!==c.telefono)c=await put('clientes',{...c,telefono:tel});
+  const cu=fC.cumple.value||null;
+  if(!c)c=await put('clientes',{nombre:n,telefono:tel||null,cumple:cu});
+  else if((tel&&tel!==c.telefono)||(cu&&cu!==c.cumple))c=await put('clientes',{...c,...(tel?{telefono:tel}:{}),...(cu?{cumple:cu}:{})});
   if(!c)return;
   const s=serv(fC.servicio_id.value);
   x={...(editCita?{id:editCita.id,origen:editCita.origen,pagado:editCita.pagado,metodo:editCita.metodo}:{}),...base,cliente_id:c.id,cliente_nombre:c.nombre,servicio_id:s?.id||null,servicio_nombre:(editCita&&editCita.servicio_id===s?.id&&editCita.servicio_nombre)?editCita.servicio_nombre:(s?.nombre||''),precio:num(fC.precio.value)};
