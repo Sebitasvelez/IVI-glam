@@ -686,9 +686,15 @@ function svcTexto(nombre,soloRetoque){
   const t=/retiro/.test(n)?null:/pelo a pelo/.test(n)?'tus pestañas pelo a pelo':/hawai/.test(n)?'tus pestañas volumen hawaiano':/volumen/.test(n)?'tus pestañas volumen':/wispy/.test(n)?'tus pestañas wispy':/por punto/.test(n)?'tus pestañas por punto':/lifting/.test(n)?'tu lifting de pestañas':/laminado/.test(n)?'tu laminado de cejas':/pigment/.test(n)?'tu pigmentación de cejas':/depila|cera/.test(n)?'tu depilación de cejas':'tu '+n;
   if(t&&!out.includes(t))out.push(t)});
  return out.length?(out.length>1?out.slice(0,-1).join(', ')+' y '+out[out.length-1]:out[0]):'tu servicio'}
-const SALUDO='Hola bella, ¿cómo estás? 💕';
-const msgSeguimiento=x=>`${SALUDO} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre)}? Cualquier inquietud o novedad, me cuentas. ✨`;
-const msgRetoque=(x,due)=>{const t=today(),q=`${SALUDO} ¿Cómo te fue con ${svcTexto(x.servicio_nombre,true)}?`;
+/* saludo cariñoso: diminutivo del primer nombre (Andrea → Andre); si no hay uno conocido, "bella" */
+const DIMIN={andrea:'Andre',alejandra:'Ale',alexandra:'Alex',alisson:'Ali',allison:'Ali',alison:'Ali',ana:'Anita',angela:'Angie',angelica:'Angie',antonella:'Anto',beatriz:'Bea',betzabeth:'Betza',camila:'Cami',carolina:'Caro',catalina:'Cata',cinthia:'Cinthi',cynthia:'Cinthi',cristina:'Cris',daniela:'Dani',dayana:'Daya',diana:'Dianita',dominique:'Dome',domenica:'Dome',elizabeth:'Eli',estefania:'Estefa',estefany:'Estefa',fernanda:'Fer',gabriela:'Gaby',guadalupe:'Lupita',isabel:'Isa',isabella:'Isa',jennifer:'Jenny',jessica:'Jessi',jhoselyn:'Jossy',joselyn:'Jossy',josselyn:'Jossy',karina:'Kari',karla:'Karlita',katherine:'Kathy',lorena:'Lore',liliana:'Lili',lucia:'Lu',maria:'Mari',maribel:'Mari',mariana:'Mari',melissa:'Meli',monica:'Moni',natalia:'Naty',nathaly:'Naty',nicole:'Nico',patricia:'Paty',paola:'Pao',paula:'Pau',rosa:'Rosita',sara:'Sarita',sofia:'Sofy',stefania:'Stefa',valentina:'Vale',valeria:'Vale',veronica:'Vero',victoria:'Vicky',vanessa:'Vane',ximena:'Xime',yessenia:'Yessi',jessenia:'Yessi',yesenia:'Yessi',margarita:'Marga',mishell:'Mishu',michelle:'Mishu'};
+const APODOS=['angie','carito','dome','fanny','jossy','karito','kary','lore','mery','sofy','liss','mishu','gaby','vale','dani','naty','pao','cami','caro','kari','lili','yessi','vicky','jenny']; /* ya son apodos: se usan tal cual */
+const sinTilde=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function carino(n){const p=String(n||'').trim().split(/\s+/)[0]||'',k=sinTilde(p);
+ if(DIMIN[k])return DIMIN[k];if(APODOS.includes(k))return p.charAt(0).toUpperCase()+p.slice(1).toLowerCase();return 'bella'}
+const saludo=n=>`Hola ${carino(n)}, ¿cómo estás? 💕`;
+const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre)}? Cualquier inquietud o novedad, me cuentas. ✨`;
+const msgRetoque=(x,due)=>{const t=today(),q=`${saludo(x.cliente_nombre)} ¿Cómo te fue con ${svcTexto(x.servicio_nombre,true)}?`;
  return due<t?`${q} Te cuento que tu retoque era el ${fLarga(due)}, ¡ya te toca! ✨ ¿Qué día te cae mejor y a qué hora te agendo? Quedo atenta. 🗓️`
   :`${q} Te cuento que ${due===t?'hoy':'este'} ${fLarga(due)} ya es tu retoque ✨ ¿A qué hora te agendo? Quedo atenta. 🗓️`};
 const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
