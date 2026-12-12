@@ -129,6 +129,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="resumen" id="resumen"></div>
     <label>Nombre y apellido<input name="nombre" required autocomplete="name" maxlength="80"></label>
     <label>Celular (WhatsApp)<input name="telefono" type="tel" inputmode="tel" required autocomplete="tel" placeholder="09…"></label>
+    <label>Fecha de nacimiento <small style="opacity:.7">(opcional, para darte un detalle en tu cumpleaños 🎂)</small><input name="cumple" type="date" min="1920-01-01" autocomplete="bday"></label>
     <label>Algo que debamos saber (opcional)<textarea name="notas" maxlength="300" placeholder="Alergias, si es tu primera vez, el estilo que te gusta…"></textarea></label>
     <button class="cta" id="btnRes">Reservar mi cita</button>
     <p class="err" id="err" role="alert"></p>
@@ -218,7 +219,7 @@ document.addEventListener('click',e=>{
  else if(h){sel.h=h.dataset.h;pintarHoras();resumen();$('#paso4').hidden=false;$('#paso4').scrollIntoView({behavior:'smooth'})}
 });
 $('#fRes').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#err').textContent='';$('#btnRes').disabled=true;$('#btnRes').textContent='Reservando…';
- const{data,error}=await sb.rpc('reservar',{p_nombre:f.nombre.value,p_telefono:f.telefono.value,p_servicios:sel.ss.map(x=>x.id),p_fecha:sel.d,p_hora:sel.h,p_notas:f.notas.value});
+ const{data,error}=await sb.rpc('reservar',{p_nombre:f.nombre.value,p_telefono:f.telefono.value,p_servicios:sel.ss.map(x=>x.id),p_fecha:sel.d,p_hora:sel.h,p_notas:f.notas.value,...(f.cumple.value?{p_cumple:f.cumple.value}:{})});
  $('#btnRes').disabled=false;$('#btnRes').textContent='Reservar mi cita';
  if(error){$('#err').textContent=error.message||'No se pudo reservar. Intenta de nuevo.';await cargarOcupado();pintarDias();pintarHoras();return}
  const n=waNum(C.whatsapp),txt=`Hola IVI Glam 💕 acabo de reservar ${data.servicio} para el ${fLarga(data.fecha)} a las ${data.hora}. Mi nombre es ${f.nombre.value.trim()}.`;
