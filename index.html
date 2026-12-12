@@ -232,6 +232,7 @@ nav button{position:relative}
 nav .tabn{position:absolute;top:0;right:0;min-width:17px;padding:0 4px;margin:0;font-size:11px;line-height:17px}
 @media(max-width:560px){nav{gap:0;justify-content:space-between}nav button{padding:8px 9px;font-size:14.5px}}
 @media(max-width:385px){nav button{padding:8px 6px;font-size:13.5px}}
+.movtag{display:inline-block;font:600 11.5px/18px Jost,sans-serif;padding:0 8px;border-radius:999px;background:#fbecec;color:#b06a70;margin-right:4px;vertical-align:1px}
 .tabn{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#e3a6aa;color:#fff;font:600 12px/20px Jost,sans-serif;text-align:center;vertical-align:middle}.ctop .sum{margin:0 0 8px;font-size:14px}
 .ajs{display:grid;gap:10px;max-width:760px;margin-top:14px}
 .aj{border:1px solid #f0d6d7;border-radius:22px;background:#fff;box-shadow:var(--soft)}
@@ -794,7 +795,8 @@ function renderCaja(){
  const sorted=ms.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||String(b.creado).localeCompare(String(a.creado)));
  $('#movSum').textContent=`Ver movimientos del mes (${ms.length})`;
  let h='',last='';sorted.forEach(m=>{if(m.fecha!==last){last=m.fecha;h+=`<div class="daysep">${fLarga(m.fecha)}</div>`}
-  h+=`<div class="mov"><div>${esc(m.concepto)}<small>${esc(m.categoria)} · ${esc(m.metodo)}</small></div><span class="m ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'−'}${money(m.monto)}</span><button class="sm" data-act="delMov" data-id="${esc(m.id)}" aria-label="Borrar movimiento">Borrar</button></div>`});
+  const ci=m.cita_id&&m.tipo==='ingreso'?S.citas.find(x=>x.id===m.cita_id):null,ab=ci?num(ci.abono):0,esSaldo=ci&&m.categoria==='Servicios'&&ab>0,esPago=ci&&m.categoria==='Servicios'&&!ab;
+  h+=`<div class="mov"><div>${esSaldo?'<b class="movtag">Saldo del servicio</b> ':esPago?'<b class="movtag">Pago del servicio</b> ':m.categoria==='Abonos'?'<b class="movtag">Abono</b> ':''}${esc(m.categoria==='Abonos'?String(m.concepto).replace(/^abono\s*·\s*/i,''):m.concepto)}<small>${esc(m.categoria)} · ${esc(m.metodo)}${esSaldo?` · total ${money(ci.precio)} − abono ${money(ab)}`:''}</small></div><span class="m ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'−'}${money(m.monto)}</span><button class="sm" data-act="delMov" data-id="${esc(m.id)}" aria-label="Borrar movimiento">Borrar</button></div>`});
  const done=S.citas.filter(x=>x.estado==='completada'),sv={};
  done.forEach(x=>{const k=x.servicio_nombre||'Sin servicio';sv[k]=sv[k]||[k,0,0];sv[k][1]+=cobrado(x);sv[k][2]++});
  const tops=Object.values(sv).sort((a,b)=>b[1]-a[1]).slice(0,8),tmx=Math.max(1,...tops.map(r=>r[1]));
