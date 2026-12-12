@@ -347,6 +347,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    <button class="sq" id="dNext" aria-label="Día siguiente">›</button>
    <button id="dHoy">Hoy</button>
    <button class="primary" id="nuevaCita">Nueva cita</button>
+   <button id="noDisp">🚫 No disponible</button>
   </div>
   <details class="calbox" id="calbox"><summary><span id="calSum"></span><i aria-hidden="true">▾</i></summary><div class="mes" id="mes"></div></details>
   <div>
@@ -487,6 +488,15 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <div class="dfoot"><button type="button" class="left" id="citaDel" data-act="delCita">Borrar</button><button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></div>
 </form></dialog>
 
+<dialog id="dlgNoDisp"><form id="fNoDisp">
+ <h2>Día no disponible</h2>
+ <p class="sum" style="margin-top:0">Bloquea el día o media jornada. Nadie podrá reservar en línea en ese horario. Las citas que ya estén agendadas no se tocan.</p>
+ <label>Día<input name="desde" type="date" required></label>
+ <label>Horario<select name="parte"><option value="dia">Todo el día</option><option value="manana">Solo la mañana (hasta la 1:00 pm)</option><option value="tarde">Solo la tarde (desde la 1:00 pm)</option></select></label>
+ <label>Motivo <small class="muted">(solo lo ves tú)</small><textarea name="motivo" required placeholder="Ej: cita médica, viaje, curso…"></textarea></label>
+ <div id="ndCitas"></div>
+ <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Marcar no disponible</button></div>
+</form></dialog>
 <dialog id="dlgAbono"><form id="fAbono">
  <h2>Confirmar cita</h2>
  <p class="muted" id="abInfo" style="margin:0"></p>
@@ -690,7 +700,7 @@ function renderAgenda(){
  $('#daySum').textContent=act.length?`${act.length} cita${act.length===1?'':'s'} · ${money(act.reduce((a,x)=>a+num(x.precio),0))} previstos · ${money(list.filter(x=>x.estado==='completada').reduce((a,x)=>a+cobrado(x),0))} cobrados`:'';
  $('#dayList').innerHTML=list.length?list.map(x=>{
   const c=cli(x.cliente_id)||{},fin=toMin(x.hora)+num(x.duracion||60);
-  if(x.estado==='bloqueo')return `<article class="cita st-bloqueo"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div><div><b>Horario bloqueado</b>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div><div class="acts"><button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`;
+  if(x.estado==='bloqueo')return `<article class="cita st-bloqueo"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div><div><b>${esNoDisp(x)?'🚫 No disponible':'Horario bloqueado'}</b>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div><div class="acts"><button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`;
   const open=ACTIVA(x);
   return `<article class="cita st-${esc(x.estado)}"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div>
   <div><b>${esc(x.cliente_nombre)}</b><span class="chip ${esc(x.estado)}">${esc(ESTADOS[x.estado]||x.estado)}</span>${x.origen==='online'?'<span class="chip online">En línea</span>':''}
@@ -831,7 +841,7 @@ function redondea15(){const v=fC.hora.value;if(!v)return;const m=Math.round(toMi
 function cruce(){
  if(!OCUPA({estado:fC.estado.value}))return null;
  const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);
- return S.citas.find(x=>x.id!==editCita?.id&&x.fecha===fC.fecha.value&&OCUPA(x)&&(()=>{const xa=toMin(x.hora),xb=xa+num(x.duracion||60);return a<xb&&xa<b})())||null;
+ return S.citas.find(x=>x.id!==editCita?.id&&x.fecha===fC.fecha.value&&OCUPA(x)&&!(editCita&&esNoDisp(x))&&(()=>{const xa=toMin(x.hora),xb=xa+num(x.duracion||60);return a<xb&&xa<b})())||null;
 }
 function cumpleMes(c,fecha){return c&&c.cumple&&fecha&&String(c.cumple).slice(5,7)===String(fecha).slice(5,7)}
 function cumpleTxt(c){const d=parse(c.cumple);return `🎂 ${esc(nombre1(c.nombre))} está de cumpleaños este mes (${d.getDate()} de ${MESES[d.getMonth()]}).`}
@@ -1044,6 +1054,30 @@ const VIEWS=['agenda','clientas','seguimiento','caja','ajustes'];
 function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v)}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 const h0=location.hash.slice(1);if(VIEWS.includes(h0))show(h0);
+
+/* ---------- Día no disponible (se guarda como bloqueos en citas, así la página de reservas lo respeta) ---------- */
+const NODISP='🚫 No disponible';
+const esNoDisp=x=>x.estado==='bloqueo'&&String(x.notas||'').startsWith(NODISP);
+const dNd=$('#dlgNoDisp'),fNd=$('#fNoDisp'),CORTE='13:00';
+function ndRango(){const a=fNd.desde.value;return a?[a]:[]}
+function ndTramo(f,parte){const r=(S.ajustes.horario||{})[new Date(f+'T12:00').getDay()],ini=Array.isArray(r)?String(r[0]).slice(0,5):'08:00',fin=Array.isArray(r)?String(r[1]).slice(0,5):'20:00';
+ const[h1,h2]=parte==='manana'?[ini,CORTE]:parte==='tarde'?[CORTE,fin]:[ini,fin];const a=toMin(h1),b=toMin(h2);return b>a?{hora:h1,duracion:b-a}:null}
+function ndCitas(){const parte=fNd.parte.value;
+ return ndRango().flatMap(f=>{const t=ndTramo(f,parte);if(!t)return[];const a=toMin(t.hora),b=a+t.duracion;
+  return S.citas.filter(x=>x.fecha===f&&ACTIVA(x)&&(()=>{const xa=toMin(x.hora),xb=xa+num(x.duracion||60);return a<xb&&xa<b})())}).sort(byFH)}
+const msgReprog=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Por un motivo de fuerza mayor no podremos atenderte el ${fLarga(x.fecha)} a las ${hh(x.hora)}. ¡Lo sentimos mucho! ¿Qué día y hora te queda bien para reprogramar tu cita de ${x.servicio_nombre}? 🙏`;
+function ndPintar(){const cs=ndCitas();
+ $('#ndCitas').innerHTML=cs.length?`<div class="warn" style="display:block;margin:4px 0 8px">⚠️ Hay ${cs.length} cita${cs.length===1?'':'s'} programada${cs.length===1?'':'s'} en ese horario. Puedes escribirles para reprogramar, o dejarlas como están: no se borran.</div>`+cs.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgReprog(x),'Reprogramar')||'<span class="muted" style="font-size:13px">sin teléfono</span>'}</div></div>`}).join(''):''}
+$('#noDisp').addEventListener('click',()=>{fNd.reset();fNd.desde.value=day;ndPintar();dNd.showModal()});
+['desde','parte'].forEach(k=>fNd[k].addEventListener('change',ndPintar));
+fNd.addEventListener('submit',async e=>{e.preventDefault();
+ const parte=fNd.parte.value,motivo=fNd.motivo.value.trim(),txt={dia:'todo el día',manana:'mañana',tarde:'tarde'}[parte],dias=ndRango();if(!dias.length||!motivo)return;
+ const filas=dias.map(f=>{const t=ndTramo(f,parte);return t&&{fecha:f,hora:t.hora,duracion:t.duracion,estado:'bloqueo',cliente_id:null,cliente_nombre:'Horario bloqueado',servicio_id:null,servicio_nombre:'',precio:0,notas:`${NODISP} (${txt}): ${motivo}`}}).filter(Boolean);
+ if(!filas.length){toast('Ese horario no tiene horas para bloquear');return}
+ const n=ndCitas().length;
+ const{data,error}=await sb.from('citas').insert(filas).select();if(error){toast('No se pudo guardar: '+error.message);return}
+ data.forEach(r=>upLocal('citas',r));dNd.close();render();
+ toast(`Día marcado como no disponible${n?` · ${n} cita${n===1?'':'s'} se mantienen`:''}`)});
 
 /* ---------- Datos ---------- */
 async function todo(t,col){let out=[],from=0;for(;;){const{data,error}=await sb.from(t).select('*').order(col||'creado').range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}

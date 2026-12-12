@@ -219,7 +219,9 @@ document.addEventListener('click',e=>{
  else if(h){sel.h=h.dataset.h;pintarHoras();resumen();$('#paso4').hidden=false;$('#paso4').scrollIntoView({behavior:'smooth'})}
 });
 $('#fRes').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;$('#err').textContent='';$('#btnRes').disabled=true;$('#btnRes').textContent='Reservando…';
- const{data,error}=await sb.rpc('reservar',{p_nombre:f.nombre.value,p_telefono:f.telefono.value,p_servicios:sel.ss.map(x=>x.id),p_fecha:sel.d,p_hora:sel.h,p_notas:f.notas.value,...(f.cumple.value?{p_cumple:f.cumple.value}:{})});
+ const base={p_nombre:f.nombre.value,p_telefono:f.telefono.value,p_servicios:sel.ss.map(x=>x.id),p_fecha:sel.d,p_hora:sel.h,p_notas:f.notas.value};
+ let{data,error}=await sb.rpc('reservar',f.cumple.value?{...base,p_cumple:f.cumple.value}:base);
+ if(error&&f.cumple.value&&/function|PGRST202|schema cache/i.test(error.message+' '+(error.code||''))){({data,error}=await sb.rpc('reservar',base))} /* si la base aún no acepta la fecha de nacimiento, reserva igual sin ella */
  $('#btnRes').disabled=false;$('#btnRes').textContent='Reservar mi cita';
  if(error){$('#err').textContent=error.message||'No se pudo reservar. Intenta de nuevo.';await cargarOcupado();pintarDias();pintarHoras();return}
  const n=waNum(C.whatsapp),txt=`Hola IVI Glam 💕 acabo de reservar ${data.servicio} para el ${fLarga(data.fecha)} a las ${data.hora}. Mi nombre es ${f.nombre.value.trim()}.`;
