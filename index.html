@@ -372,8 +372,8 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <div class="bar"><h2>Seguimiento</h2></div>
   <p class="sum" id="segStats"></p>
   <div class="cliTop">
-   <div class="ctop"><h3>💬 Cómo les fue <b class="tabn" id="segN1" hidden></b></h3><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va; al escribirles se marcan como hechas.</p><div id="seguim"></div></div>
-   <div class="ctop"><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><p class="sum">Según todas las citas realizadas: clientas de pelo a pelo, lifting o laminado de cejas a las que les toca retoque esta semana o ya se les pasó, y que no tienen cita agendada. Escríbeles para separar turno; toca ✕ para quitarla de la lista.</p><div id="retoques"></div></div>
+   <div class="ctop"><h3>💬 Cómo les fue <b class="tabn" id="segN1" hidden></b></h3><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va. Cuando ya le hayas escrito, toca ✓ para quitarla de la lista.</p><div id="seguim"></div></div>
+   <div class="ctop"><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><p class="sum">Según todas las citas realizadas: clientas de pelo a pelo, lifting o laminado de cejas a las que les toca retoque esta semana o ya se les pasó, y que no tienen cita agendada. Escríbeles para separar turno; cuando ya le hayas escrito, toca ✓ para quitarla de la lista.</p><div id="retoques"></div></div>
   </div>
  </section>
 
@@ -737,12 +737,12 @@ function renderSeguimiento(){
  const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5),hoyF=today();
  const ult={};S.citas.filter(x=>x.estado==='completada'&&x.cliente_id).forEach(x=>{const u=ult[x.cliente_id];if(!u||byFH(u,x)<0)ult[x.cliente_id]=x});
  const sg=Object.values(ult).filter(x=>!x.seguimiento&&dd(x.fecha,hoyF)>=2&&dd(x.fecha,hoyF)<=(x.fecha<'2026-12-09'?7:3)).sort((a,b)=>byFH(b,a));
- $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener" data-act="segOk" data-id="${esc(x.id)}">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
+ $('#seguim').innerHTML=sg.length?sg.map(x=>{const c=cli(x.cliente_id)||{},n=dd(x.fecha,hoyF),l=waLink(c.telefono,msgSeguimiento(x));return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · hace ${n} días</span></div><div class="acts">${l?`<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener">WhatsApp</a>`:'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="segOk" data-id="${esc(x.id)}" aria-label="Marcar como hecho">✓</button></div></div>`}).join(''):'<p class="muted" style="margin:0">Nadie pendiente por ahora ✨</p>';
  const telK=c=>{const d=String(c.telefono||'').replace(/\D/g,'').slice(-9);return d.length===9?d:'id'+c.id};
  const todas=S.clientes.map(c=>({c,i:info(c)})),porTel={};
  todas.forEach(o=>{const k=telK(o.c);(porTel[k]=porTel[k]||[]).push(o)}); /* misma clienta guardada dos veces (mismo teléfono): cuenta su cita más reciente */
  const rs=todas.filter(({c,i})=>i.due&&!i.next&&!i.rlast.retoque_ok&&i.due<=addDays(t,7)&&porTel[telK(c)].every(o=>o.c===c||(!o.i.next&&(!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)))).sort((a,b)=>a.i.due.localeCompare(b.i.due));
- $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rlast.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,msgRetoque(i.rlast,i.due),'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Quitar de la lista (ya le escribí)">✕</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
+ $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rlast.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,msgRetoque(i.rlast,i.due),'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Marcar como hecho (ya le escribí)">✓</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const tot=sg.length+rs.length;
  [['#segN',tot],['#segN1',sg.length],['#segN2',rs.length]].forEach(([k,n])=>{$(k).hidden=!n;$(k).textContent=n});
  $('#segStats').textContent=tot?`${tot} pendiente${tot===1?'':'s'}: ${sg.length} por preguntar cómo les fue y ${rs.length} retoque${rs.length===1?'':'s'} por agendar.`:'Todo al día ✨';
@@ -968,8 +968,8 @@ document.addEventListener('click',async e=>{
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
- else if(act==='retOk'){const x=S.citas.find(x=>x.id===id);if(x){put('citas',{...x,retoque_ok:new Date().toISOString()});toast('Quitada de retoques')}}
- else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()})}}
+ else if(act==='retOk'){const x=S.citas.find(x=>x.id===id);if(x){put('citas',{...x,retoque_ok:new Date().toISOString()});toast('Retoque marcado como hecho')}}
+ else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()});toast('Seguimiento marcado como hecho')}}
  else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(x)openAbono(x)}
  else if(act==='abMenu'){const l=b.nextElementSibling,ab=l.hidden;document.querySelectorAll('.amenu-l').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});l.hidden=!ab;b.setAttribute('aria-expanded',String(ab))}
  else if(act==='descartar'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(!x)return;descCita=x;$('#dqInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;dQ.showModal()}
