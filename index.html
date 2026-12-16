@@ -500,6 +500,10 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <div id="ndCitas"></div>
  <div class="dfoot"><button type="button" data-close>Cancelar</button><button class="primary">Marcar no disponible</button></div>
 </form></dialog>
+<dialog id="dlgOk"><form method="dialog">
+ <h2 id="okT"></h2><p class="sum" id="okP" style="margin-top:0"></p>
+ <div class="dfoot"><button value="no">Todavía no</button><button class="primary" value="si" id="okSi">Sí, ya le escribí</button></div>
+</form></dialog>
 <dialog id="dlgAbono"><form id="fAbono">
  <h2>Confirmar cita</h2>
  <p class="muted" id="abInfo" style="margin:0"></p>
@@ -655,11 +659,13 @@ function info(c){
     se toma la última cita de cada tipo y la lista usa el retoque pendiente más próximo */
  const dias=k=>{const s=S.servicios.find(s=>String(s.nombre).toLowerCase().includes(k)&&num(s.retoque)>0);return s?num(s.retoque):RETOQUE_KW.find(r=>r[0]===k)[1]};
  const nomDe=x=>(String(x.servicio_nombre||'')+' '+String(serv(x.servicio_id)?.nombre||'')).toLowerCase();
- let rlast=null,due=null;
+ let rlast=null,due=null,rtipo=null;
+ const futuras=cs.filter(x=>x.fecha>=t&&ACTIVA(x));
  RETOQUE_KW.forEach(([k])=>{const u=done.filter(x=>nomDe(x).includes(k)).pop();if(!u||u.retoque_ok)return;
+  if(futuras.some(x=>nomDe(x).includes(k)))return; /* ya tiene cita futura de esa misma categoría */
   if(k==='pelo a pelo'&&retiro&&byFH(u,retiro)<=0)return; /* se retiró las pestañas después */
-  const d=addDays(u.fecha,dias(k));if(!due||d<due){due=d;rlast=u}});
- return{cs,done,last,next,due,rlast,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
+  const d=addDays(u.fecha,dias(k));if(!due||d<due){due=d;rlast=u;rtipo=k}});
+ return{cs,done,last,next,due,rlast,rtipo,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
 }
 function stamps(v){const m=Math.max(2,num(S.ajustes.meta)||6),k=v%m;let h='<div class="stamps" aria-label="'+k+' de '+m+' sellos">';for(let i=0;i<m;i++)h+=`<i class="${i<k?'on':''}"></i>`;return h+'</div>'}
 const msgRecordatorio=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te recordamos tu cita de ${x.servicio_nombre} en IVI Glam Studio el ${fLarga(x.fecha)} a las ${hh(x.hora)}. Por favor confírmanos respondiendo este mensaje. ¡Te esperamos!`;
@@ -709,7 +715,8 @@ function carino(n){const p=String(n||'').trim().split(/\s+/)[0]||'',k=sinTilde(p
  if(DIMIN[k])return DIMIN[k];if(APODOS.includes(k))return p.charAt(0).toUpperCase()+p.slice(1).toLowerCase();return 'bella'}
 const saludo=n=>`Hola ${carino(n)}, ¿cómo estás? 💕`;
 const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre)}? Cualquier inquietud o novedad, me cuentas. ✨`;
-const msgRetoque=(x,due)=>{const t=today(),q=`${saludo(x.cliente_nombre)} ¿Cómo te fue con ${svcTexto(x.servicio_nombre,true)}?`;
+const RTIPO_TXT={'pelo a pelo':'tus pestañas pelo a pelo',lifting:'tu lifting de pestañas',laminado:'tu laminado de cejas'};
+const msgRetoque=(x,due,k)=>{const t=today(),q=`${saludo(x.cliente_nombre)} ¿Cómo te fue con ${k?RTIPO_TXT[k]:svcTexto(x.servicio_nombre,true)}?`;
  return due<t?`${q} Te cuento que tu retoque era el ${fLarga(due)}, ¡ya te toca! ✨ ¿Qué día te cae mejor y a qué hora te agendo? Quedo atenta. 🗓️`
   :`${q} Te cuento que ${due===t?'hoy':'este'} ${fLarga(due)} ya es tu retoque ✨ ¿A qué hora te agendo? Quedo atenta. 🗓️`};
 const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
@@ -756,8 +763,8 @@ function renderSeguimiento(){
  const telK=c=>{const d=String(c.telefono||'').replace(/\D/g,'').slice(-9);return d.length===9?d:'id'+c.id};
  const todas=S.clientes.map(c=>({c,i:info(c)})),porTel={};
  todas.forEach(o=>{const k=telK(o.c);(porTel[k]=porTel[k]||[]).push(o)}); /* misma clienta guardada dos veces (mismo teléfono): cuenta su cita más reciente */
- const rs=todas.filter(({c,i})=>i.due&&!i.next&&!i.rlast.retoque_ok&&i.due<=addDays(t,7)&&porTel[telK(c)].every(o=>o.c===c||(!o.i.next&&(!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)))).sort((a,b)=>a.i.due.localeCompare(b.i.due));
- $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rlast.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,msgRetoque(i.rlast,i.due),'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Marcar como hecho (ya le escribí)">✓</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
+ const rs=todas.filter(({c,i})=>i.due&&!i.rlast.retoque_ok&&i.due<=addDays(t,7)&&porTel[telK(c)].every(o=>o.c===c||!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
+ $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rtipo?{'pelo a pelo':'Pestañas pelo a pelo',lifting:'Lifting de pestañas',laminado:'Laminado de cejas'}[i.rtipo]:i.rlast.servicio_nombre)} · ${i.due<t?'venció':'toca'} ${fCorta(i.due)}</span></div><div class="acts">${waBtn(c.telefono,msgRetoque(i.rlast,i.due,i.rtipo),'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Marcar como hecho (ya le escribí)">✓</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const tot=sg.length+rs.length;
  [['#segN',tot],['#segN1',sg.length],['#segN2',rs.length]].forEach(([k,n])=>{$(k).hidden=!n;$(k).textContent=n});
  $('#segStats').textContent=tot?`${tot} pendiente${tot===1?'':'s'}: ${sg.length} por preguntar cómo les fue y ${rs.length} retoque${rs.length===1?'':'s'} por agendar.`:'Todo al día ✨';
@@ -975,6 +982,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 
 /* ---------- Acciones ---------- */
 function disarm(b){delete b.dataset.armed;if(b.dataset.txt)b.textContent=b.dataset.txt}
+function confirmar(t,p){const d=$('#dlgOk');$('#okT').textContent=t;$('#okP').textContent=p;d.returnValue='';d.showModal();return new Promise(r=>d.addEventListener('close',()=>r(d.returnValue==='si'),{once:true}))}
 function armed(b){if(b.dataset.armed)return true;b.dataset.armed='1';b.dataset.txt=b.textContent;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>disarm(b),3500);return false}
 const dDC=$('#dlgDelCli');let delCliId=null,noClickUntil=0;
 document.addEventListener('click',async e=>{
@@ -985,8 +993,9 @@ document.addEventListener('click',async e=>{
  if(act==='day'){day=id;renderAgenda();if(b.classList.contains('mday'))$('#dayH').scrollIntoView({behavior:'smooth',block:'start'})}
  else if(act==='mesMov'){const p=parse(day),d=new Date(p.getFullYear(),p.getMonth()+Number(id),1);day=ymd(d);renderAgenda()}
  else if(act==='politicas')compartirPoliticas();
- else if(act==='retOk'){const x=S.citas.find(x=>x.id===id);if(x){put('citas',{...x,retoque_ok:new Date().toISOString()});toast('Retoque marcado como hecho')}}
- else if(act==='segOk'){const x=S.citas.find(x=>x.id===id);if(x){if(b.tagName!=='A')e.preventDefault();put('citas',{...x,seguimiento:new Date().toISOString()});toast('Seguimiento marcado como hecho')}}
+ else if(act==='retOk'||act==='segOk'){const x=S.citas.find(x=>x.id===id);if(!x)return;e.preventDefault();const ret=act==='retOk';
+  const ok=await confirmar(ret?'¿Dar por notificado el retoque?':'¿Dar por hecho el seguimiento?',`${x.cliente_nombre} · ${x.servicio_nombre}. Confirma solo si ya le escribiste por WhatsApp: saldrá de la lista.`);
+  if(ok){put('citas',{...x,[ret?'retoque_ok':'seguimiento']:new Date().toISOString()});toast(ret?'Retoque marcado como notificado':'Seguimiento marcado como hecho')}}
  else if(act==='confAbono'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(x)openAbono(x)}
  else if(act==='abMenu'){const l=b.nextElementSibling,ab=l.hidden;document.querySelectorAll('.amenu-l').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});l.hidden=!ab;b.setAttribute('aria-expanded',String(ab))}
  else if(act==='descartar'){const x=S.citas.find(x=>x.id===id);b.closest('.amenu-l').hidden=true;if(!x)return;descCita=x;$('#dqInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;dQ.showModal()}
