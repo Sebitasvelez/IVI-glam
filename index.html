@@ -651,8 +651,14 @@ function info(c){
  const done=cs.filter(x=>x.estado==='completada').sort(byFH),last=done[done.length-1];
  const next=cs.filter(x=>x.fecha>=t&&ACTIVA(x)).sort(byFH)[0];
  const retiro=done.filter(x=>/retiro/i.test(String(x.servicio_nombre))).pop(); /* después de un retiro de pestañas no hay retoque de pelo a pelo */
- const rlast=done.filter(x=>retoqueDe(x)&&(!retiro||byFH(x,retiro)>0)).pop();
- let due=null;if(rlast)due=addDays(rlast.fecha,retoqueDe(rlast));
+ /* cada tipo de servicio con retoque se sigue por separado (pelo a pelo, lifting, laminado):
+    se toma la última cita de cada tipo y la lista usa el retoque pendiente más próximo */
+ const dias=k=>{const s=S.servicios.find(s=>String(s.nombre).toLowerCase().includes(k)&&num(s.retoque)>0);return s?num(s.retoque):RETOQUE_KW.find(r=>r[0]===k)[1]};
+ const nomDe=x=>(String(x.servicio_nombre||'')+' '+String(serv(x.servicio_id)?.nombre||'')).toLowerCase();
+ let rlast=null,due=null;
+ RETOQUE_KW.forEach(([k])=>{const u=done.filter(x=>nomDe(x).includes(k)).pop();if(!u||u.retoque_ok)return;
+  if(k==='pelo a pelo'&&retiro&&byFH(u,retiro)<=0)return; /* se retiró las pestañas después */
+  const d=addDays(u.fecha,dias(k));if(!due||d<due){due=d;rlast=u}});
  return{cs,done,last,next,due,rlast,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
 }
 function stamps(v){const m=Math.max(2,num(S.ajustes.meta)||6),k=v%m;let h='<div class="stamps" aria-label="'+k+' de '+m+' sellos">';for(let i=0;i<m;i++)h+=`<i class="${i<k?'on':''}"></i>`;return h+'</div>'}
