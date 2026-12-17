@@ -665,6 +665,10 @@ function info(c){
  const futuras=cs.filter(x=>x.fecha>=t&&ACTIVA(x));
  RETOQUE_KW.forEach(([k])=>{const u=done.filter(x=>nomDe(x).includes(k)).pop();if(!u||u.retoque_ok)return;
   if(futuras.some(x=>nomDe(x).includes(k)))return; /* ya tiene cita futura de esa misma categoría */
+  /* si después volvió por otro servicio de la misma zona (cejas o pestañas) y no repitió este, ese retoque ya no aplica
+     (ej. vino por laminado y la siguiente vez se hizo pigmentación en su lugar) */
+  const zona=k==='laminado'?/laminado|pigment|depila|cera|ceja/:/pelo a pelo|lifting|punto|volumen|hawai|wispy|retiro|pesta/;
+  const ultZona=done.filter(x=>zona.test(nomDe(x))).pop();if(ultZona&&byFH(ultZona,u)>0)return;
   if(k==='pelo a pelo'&&retiro&&byFH(u,retiro)<=0)return; /* se retiró las pestañas después */
   const d=addDays(u.fecha,dias(k));if(!due||d<due){due=d;rlast=u;rtipo=k}});
  return{cs,done,last,next,due,rlast,rtipo,visitas:done.length,total:done.reduce((a,x)=>a+cobrado(x),0)};
@@ -934,7 +938,8 @@ const dP=$('#dlgCobro'),fP=$('#fCobro');let cobroCita=null;
 fP.metodo.innerHTML=METODOS.map(m=>`<option>${m}</option>`).join('');fC.abono_metodo.innerHTML=METODOS.map(m=>`<option ${m==='Transferencia'?'selected':''}>${m}</option>`).join('');
 let cobroTotal=0,cobroCambio=false,serv1Orig='';
 const EXTRAS=['serv2','serv3','serv4'];
-const extrasSel=()=>EXTRAS.map(k=>serv(fP[k].value)).filter(Boolean);
+/* sin repetir: un mismo servicio no se cobra dos veces */
+const extrasSel=()=>EXTRAS.map(k=>serv(fP[k].value)).filter((s,i,a)=>s&&a.findIndex(y=>y&&y.id===s.id)===i&&!String(baseCobro(cobroCita).n||'').toLowerCase().includes(String(s.nombre).toLowerCase()));
 /* servicio principal: si no se cambió, vale lo agendado (puede traer varios servicios juntos) */
 const baseCobro=x=>fP.serv1.value===serv1Orig?{n:x.servicio_nombre,p:num(x.precio),id:x.servicio_id}:(s=>({n:s?.nombre||x.servicio_nombre,p:num(s?.precio),id:s?.id||x.servicio_id}))(serv(fP.serv1.value));
 function servOpts(sel,cur,vacio){sel.innerHTML=(vacio?'<option value="">— Ninguno —</option>':'')+S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${precioTxt(s)}</option>`).join('')}
