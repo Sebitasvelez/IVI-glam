@@ -691,8 +691,10 @@ Envíanos el comprobante por aquí 🙌
 
 📍 {direccion}
 GPS: {gps}`;
+/* cita con alisado cuyo precio aún no se escribió: el precio guardado es solo la suma de catálogo (alisado vale 0) */
+const alisadoSinPrecio=x=>/alisado/i.test(x.servicio_nombre||'')&&num(x.precio)<=String(x.servicio_nombre).split(' + ').reduce((a,n)=>a+num(S.servicios.find(s=>s.nombre===n.trim())?.precio),0);
 const abono50=x=>Math.ceil(num(x.precio)/2*2)/2;
-const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
+const msgAbono=x=>(S.ajustes.msg_abono||MSG_ABONO).replace(/\{nombre\}/g,nombre1(x.cliente_nombre)).replace(/\{servicios\}/g,x.servicio_nombre||'').replace(/\{fecha\}/g,fLarga(x.fecha)).replace(/\{hora\}/g,hh(x.hora)).replace(/\{abono\}/g,alisadoSinPrecio(x)?(num(x.precio)?money(abono50(x))+' + el 50% del alisado (te confirmamos su precio según tu tipo y largo de cabello)':'el 50% del precio, que te confirmamos según tu tipo y largo de cabello'):money(abono50(x))).replace(/\{politicas\}/g,POLITICAS).replace(/\{direccion\}/g,S.ajustes.direccion||'Puyo').replace(/\{gps\}/g,GPS);
 const menuAbono=x=>`<span class="amenu"><button type="button" class="sm primary" data-act="abMenu" aria-expanded="false">Abono ▾</button><span class="amenu-l" hidden><button type="button" class="sm" data-act="confAbono" data-id="${esc(x.id)}">✅ Confirmar</button><button type="button" class="sm del" data-act="descartar" data-id="${esc(x.id)}">❌ Descartar</button></span></span>`;
 const msgLiberada=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Como no recibimos el abono, liberamos tu reserva de ${x.servicio_nombre} del ${fLarga(x.fecha)} a las ${hh(x.hora)}. Si aún quieres tu cita, puedes agendar de nuevo aquí: https://bit.ly/IVI-glam-citas ✨`;
 const cuidado=n=>{n=String(n||'').toLowerCase();return /pesta|lifting|wispy|hawai|volumen/.test(n)?(/cej/.test(n)?'tus pestañas y cejas':'tus pestañas'):/cej/.test(n)?'tus cejas':'tu servicio'};

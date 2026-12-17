@@ -159,6 +159,9 @@ const fLarga=s=>{const d=parse(s);return `${DIAS[d.getDay()]} ${d.getDate()} de 
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10&&d[0]==='0')d='593'+d.slice(1);return d};
 let C=null,servs=[],ocup=[],sel={ss:[],d:null,h:null},hoy='',ahoraMin=0;
 const MAXS=3,durTot=()=>sel.ss.reduce((a,x)=>a+(Number(x.duracion)||60),0),preTot=()=>sel.ss.reduce((a,x)=>a+(Number(x.precio)||0),0);
+/* precio 0 = se confirma por WhatsApp (ej. alisado: depende del tipo y largo del cabello) */
+const varPre=()=>sel.ss.some(x=>!Number(x.precio));
+const preTxt=()=>{const t=preTot();return varPre()?(t?`${money(t)} + precio por confirmar`:'Precio por confirmar'):money(t)};
 const durTxt=m=>{const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?' '+r+' min':''}`:`${r} min`};
 
 const diasEntre=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
@@ -180,10 +183,10 @@ const FOTOS=[['wispy','wispy'],['hawaiano','hawaiano'],['volumen 3d','volumen-3d
 const foto=n=>{n=String(n||'').toLowerCase();const f=FOTOS.find(([k])=>n.includes(k));return f?`fotos/${f[1]}.jpg`:''};
 function pintarServ(){
  const cats=[...new Set(servs.map(s=>s.categoria))];
- $('#servs').innerHTML=cats.map(c=>`<div class="cat">${esc(c)}</div><div class="servs">${servs.filter(s=>s.categoria===c).map(s=>{const on=sel.ss.some(x=>x.id===s.id);return `<button class="opt" data-s="${esc(s.id)}" aria-pressed="${on}" ${!on&&sel.ss.length>=MAXS?'disabled':''}>${foto(s.nombre)?`<img class="ph" src="${foto(s.nombre)}" alt="" loading="lazy">`:'<span class="ph none">✦</span>'}<b>${esc(s.nombre)}</b><strong>${money(s.precio)}</strong><span>${durTxt(Math.round(s.duracion))} aprox.</span></button>`}).join('')}</div>`).join('');
+ $('#servs').innerHTML=cats.map(c=>`<div class="cat">${esc(c)}</div><div class="servs">${servs.filter(s=>s.categoria===c).map(s=>{const on=sel.ss.some(x=>x.id===s.id);return `<button class="opt" data-s="${esc(s.id)}" aria-pressed="${on}" ${!on&&sel.ss.length>=MAXS?'disabled':''}>${foto(s.nombre)?`<img class="ph" src="${foto(s.nombre)}" alt="" loading="lazy">`:'<span class="ph none">✦</span>'}<b>${esc(s.nombre)}</b><strong>${Number(s.precio)?money(s.precio):'<small>Precio por WhatsApp</small>'}</strong><span>${durTxt(Math.round(s.duracion))} aprox.</span></button>`}).join('')}</div>`).join('');
  pintarCesta();
 }
-function pintarCesta(){const n=sel.ss.length;$('#cesta').hidden=!n;if(n)$('#cesta').innerHTML=`<div><b>${n} servicio${n>1?'s':''}</b> · ${money(preTot())} · ${durTxt(durTot())}<br><span>${sel.ss.map(x=>esc(x.nombre)).join(' + ')}</span>${n<MAXS?`<br><span>Puedes sumar hasta ${MAXS-n} más.</span>`:''}</div><button type="button" class="cta sm" id="seguir">Elegir día</button>`}
+function pintarCesta(){const n=sel.ss.length;$('#cesta').hidden=!n;if(n)$('#cesta').innerHTML=`<div><b>${n} servicio${n>1?'s':''}</b> · ${preTxt()} · ${durTxt(durTot())}<br><span>${sel.ss.map(x=>esc(x.nombre)).join(' + ')}</span>${n<MAXS?`<br><span>Puedes sumar hasta ${MAXS-n} más.</span>`:''}</div><button type="button" class="cta sm" id="seguir">Elegir día</button>`}
 function pintarDias(){
  let h='';for(let i=0;i<=(Number(C.dias_max)||30);i++){const f=addDays(hoy,i),d=parse(f),libres=minutosLibres(f).length;
   const pr=!libres&&muyPronto(f),abre=Array.isArray((C.horario||{})[d.getDay()]),est=libres?'':pr?'':abre?'Lleno':'Cerrado';
@@ -207,7 +210,7 @@ function pintarHoras(){
  const l=minutosLibres(sel.d);
  $('#slots').innerHTML=l.length?l.map(t=>`<button data-h="${hm(t)}" aria-pressed="${sel.h===hm(t)}">${hm(t)}</button>`).join(''):'<div class="empty" style="grid-column:1/-1">Ya no quedan horarios este día. Elige otro.</div>';
 }
-function resumen(){$('#resumen').innerHTML=`<b>${sel.ss.map(x=>esc(x.nombre)).join(' + ')}</b><br>${money(preTot())} · ${durTxt(durTot())} aprox.<br>${esc(fLarga(sel.d))} a las <b>${esc(sel.h)}</b>`}
+function resumen(){$('#resumen').innerHTML=`<b>${sel.ss.map(x=>esc(x.nombre)).join(' + ')}</b><br>${preTxt()} · ${durTxt(durTot())} aprox.${varPre()?'<br><small>El precio del alisado depende de tu tipo y largo de cabello: te lo confirmamos por WhatsApp.</small>':''}<br>${esc(fLarga(sel.d))} a las <b>${esc(sel.h)}</b>`}
 document.addEventListener('click',e=>{
  const s=e.target.closest('[data-s]'),d=e.target.closest('[data-d]'),h=e.target.closest('[data-h]');
  const cm=e.target.closest('[data-cm]');if(cm&&!cm.disabled){const[y,m]=calMes.split('-').map(Number),dt=new Date(y,m-1+Number(cm.dataset.cm),1);calMes=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`;pintarCal();return}
@@ -226,7 +229,7 @@ $('#fRes').addEventListener('submit',async e=>{e.preventDefault();const f=e.targ
  if(error){$('#err').textContent=error.message||'No se pudo reservar. Intenta de nuevo.';await cargarOcupado();pintarDias();pintarHoras();return}
  const n=waNum(C.whatsapp),txt=`Hola IVI Glam 💕 acabo de reservar ${data.servicio} para el ${fLarga(data.fecha)} a las ${data.hora}. Mi nombre es ${f.nombre.value.trim()}.`;
  $('#flujo').hidden=true;const L=$('#listo');L.hidden=false;
- L.innerHTML=`<h2>¡Tu cita quedó reservada!</h2><p><b>${esc(data.servicio)}</b><br>${esc(fLarga(data.fecha))} a las <b>${esc(data.hora)}</b> · ${money(data.precio)}</p><p class="muted">Te escribiremos por WhatsApp para confirmarla. Si quieres, avísanos ahora:</p>${n?`<a class="btn" href="https://wa.me/${esc(n)}?text=${esc(encodeURIComponent(txt))}" target="_blank" rel="noopener">Avisar por WhatsApp</a>`:''}`;
+ L.innerHTML=`<h2>¡Tu cita quedó reservada!</h2><p><b>${esc(data.servicio)}</b><br>${esc(fLarga(data.fecha))} a las <b>${esc(data.hora)}</b> · ${varPre()?(Number(data.precio)?money(data.precio)+' + precio por confirmar':'precio por confirmar por WhatsApp'):money(data.precio)}</p><p class="muted">Te escribiremos por WhatsApp para confirmarla. Si quieres, avísanos ahora:</p>${n?`<a class="btn" href="https://wa.me/${esc(n)}?text=${esc(encodeURIComponent(txt))}" target="_blank" rel="noopener">Avisar por WhatsApp</a>`:''}`;
  L.scrollIntoView({behavior:'smooth'});
 });
 document.addEventListener('gesturestart',e=>e.preventDefault());
