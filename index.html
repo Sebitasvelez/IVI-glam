@@ -867,7 +867,10 @@ let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,150)};
 
 /* ---------- Diálogos ---------- */
 const dC=$('#dlgCita'),fC=$('#fCita');let editCita=null;
-function fillServ(sel,cur){sel.innerHTML=S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${money(s.precio)}</option>`).join('')}
+/* precio 0 = precio variable (ej. alisado: depende del tipo y largo del cabello), se escribe al agendar */
+const precioTxt=s=>num(s.precio)?money(s.precio):'precio a definir';
+function precioVar(){const s=serv(fC.servicio_id.value),v=!!s&&!num(s.precio)&&fC.estado.value!=='bloqueo';fC.precio.required=v;fC.precio.placeholder=v?'Escribe el precio':'';if(v&&!num(fC.precio.value))fC.precio.value=''}
+function fillServ(sel,cur){sel.innerHTML=S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${precioTxt(s)}</option>`).join('')}
 function tipoCita(){const b=fC.estado.value==='bloqueo';document.querySelectorAll('#fCita .cliRow').forEach(e=>e.hidden=b);fC.cliente.required=!b}
 function openCita(x,pre){
  editCita=x||null;$('#citaT').textContent=x?(x.estado==='bloqueo'?'Horario bloqueado':'Editar cita'):'Nueva cita';
@@ -876,7 +879,7 @@ function openCita(x,pre){
  fC.estado.value=x?.estado||'pendiente';
  fC.cliente.value=x&&x.estado!=='bloqueo'?x.cliente_nombre:(pre?.nombre||'');fC.telefono.value=c?.telefono||'';fC.cumple.value=c?.cumple||'';
  fC.fecha.value=x?.fecha||day;fC.hora.value=x?hh(x.hora):'10:00';
- const s=serv(fC.servicio_id.value);fC.precio.value=x?x.precio:(s?.precio??'');fC.duracion.value=x?x.duracion:(s?.duracion||60);
+ const s=serv(fC.servicio_id.value);fC.precio.value=x?x.precio:(s?.precio??'');fC.duracion.value=x?x.duracion:(s?.duracion||60);precioVar();
  fC.notas.value=x?.notas||'';fC.abono.value=x&&num(x.abono)?x.abono:'';
  $('#citaDel').hidden=!x;disarm($('#citaDel'));tipoCita();checkOverlap();dC.showModal();
 }
@@ -897,9 +900,9 @@ function checkOverlap(){checkCumple();
  f.hidden=!fuera||fC.estado.value==='bloqueo';f.textContent=fuera?(Array.isArray(r)?'Fuera del horario normal. Solo tú puedes agendar a esta hora.':`Los ${DIAS[d]} no se atiende en línea. Solo tú puedes agendar este día.`):'';
  return o;
 }
-fC.estado.addEventListener('change',tipoCita);
+fC.estado.addEventListener('change',()=>{tipoCita();precioVar()});
 fC.cliente.addEventListener('input',checkCumple);fC.cliente.addEventListener('change',checkCumple);
-fC.servicio_id.addEventListener('change',()=>{const s=serv(fC.servicio_id.value);fC.precio.value=s?.precio??'';fC.duracion.value=s?.duracion||60;checkOverlap()});
+fC.servicio_id.addEventListener('change',()=>{const s=serv(fC.servicio_id.value);fC.precio.value=s?.precio??'';fC.duracion.value=s?.duracion||60;precioVar();if(s&&!num(s.precio))fC.precio.focus();checkOverlap()});
 fC.hora.addEventListener('change',redondea15);
 ['fecha','hora','duracion','estado'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
 fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c){fC.telefono.value=c.telefono||'';fC.cumple.value=c.cumple||''}checkCumple()});
@@ -932,7 +935,7 @@ const EXTRAS=['serv2','serv3','serv4'];
 const extrasSel=()=>EXTRAS.map(k=>serv(fP[k].value)).filter(Boolean);
 /* servicio principal: si no se cambió, vale lo agendado (puede traer varios servicios juntos) */
 const baseCobro=x=>fP.serv1.value===serv1Orig?{n:x.servicio_nombre,p:num(x.precio),id:x.servicio_id}:(s=>({n:s?.nombre||x.servicio_nombre,p:num(s?.precio),id:s?.id||x.servicio_id}))(serv(fP.serv1.value));
-function servOpts(sel,cur,vacio){sel.innerHTML=(vacio?'<option value="">— Ninguno —</option>':'')+S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${money(s.precio)}</option>`).join('')}
+function servOpts(sel,cur,vacio){sel.innerHTML=(vacio?'<option value="">— Ninguno —</option>':'')+S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${precioTxt(s)}</option>`).join('')}
 function calcCobro(){
  const x=cobroCita;$('#lServ3').hidden=!fP.serv2.value&&!fP.serv3.value;$('#lServ4').hidden=!fP.serv3.value&&!fP.serv4.value;
  cobroTotal=cobroCambio?baseCobro(x).p+extrasSel().reduce((a,s)=>a+num(s.precio),0):num(x.precio);
