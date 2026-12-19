@@ -327,6 +327,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 .chip.vip{background:#f6ead0;color:#8a6a2b}.chip.nueva{background:#e4f2e9;color:#2f6b45}.chip.inact{background:#eee;color:#777}
 #cliOrigen small{color:var(--muted)}
 .cliRes>.chip{align-self:flex-start}.cliRes{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;background:#fdf6f6;border:1px solid #f3d9da}.cliRes .kpis{margin:6px 0}
+.fidd{padding:12px 14px;border-radius:16px;border:1px solid #f3d9da;background:#fff}.fidd[open]>summary{margin-bottom:10px}.fidd .cliRes{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1080,9 +1081,10 @@ function openCli(c){
  ['nombre','telefono','cumple','origen','notas'].forEach(k=>fL[k].value=c?.[k]||'');
  $('#cliDel').hidden=!c;disarm($('#cliDel'));
  if(c){const i=info(c),meta=Math.max(2,num(S.ajustes.meta)||6);
-  $('#cliExtra').innerHTML=`<div><b>Tarjeta de fidelidad</b> <span class="muted">${i.visitas%meta} de ${meta} sellos${S.ajustes.premio?' · premio: '+esc(S.ajustes.premio):''}</span>${stamps(i.visitas)}</div>
+  $('#cliExtra').innerHTML=`<details class="segd fidd"><summary><div><b>💳 Tarjeta de fidelidad</b><br><small class="muted">${i.visitas%meta} de ${meta} sellos · ${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}</small></div><span class="segar" aria-hidden="true">▾</span></summary>
+  <div class="muted" style="margin-bottom:4px">${S.ajustes.premio?'Premio: '+esc(S.ajustes.premio):''}</div>${stamps(i.visitas)}
   ${cliResumen(c)}
-  <div class="muted">${i.due?'Retoque sugerido '+fCorta(i.due):''}</div>
+  <div class="muted">${i.due?'Retoque sugerido '+fCorta(i.due):''}</div></details>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="sm primary" data-act="citaPara" data-id="${esc(c.id)}">Agendar cita</button>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💕 te escribimos de IVI Glam Studio.`,'WhatsApp')}</div>
   <div class="hist">${i.cs.slice().sort(byFH).reverse().map(x=>`<div class="mini"><div>${esc(x.servicio_nombre)}<br><span>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(ESTADOS[x.estado]||x.estado)}</span></div><b>${money(x.estado==='completada'?cobrado(x):x.precio)}</b></div>`).join('')||'<p class="muted">Sin citas todavía.</p>'}</div>`;
  }else $('#cliExtra').innerHTML='';
