@@ -326,6 +326,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 .fchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.fchips::-webkit-scrollbar{display:none}.fchips button{white-space:nowrap;flex:none}
 .chip.vip{background:#f6ead0;color:#8a6a2b}.chip.nueva{background:#e4f2e9;color:#2f6b45}.chip.inact{background:#eee;color:#777}
 #cliOrigen small{color:var(--muted)}
+.cliRes>.chip{align-self:flex-start}.cliRes{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;background:#fdf6f6;border:1px solid #f3d9da}.cliRes .kpis{margin:6px 0}
 </style>
 </head>
 <body>
@@ -1060,13 +1061,28 @@ fP.addEventListener('submit',async e=>{e.preventDefault();const x=cobroCita,m=nu
 });
 
 const dL=$('#dlgCli'),fL=$('#fCli');let editCli=null;
+/* resumen de la clienta en su ficha: visitas, gasto, favorito, último y desglose por servicio */
+function cliResumen(c){const i=cliPerfil(c),t=today();if(!i.visitas&&!i.next)return '';
+ const cnt={};i.done.forEach(x=>svcPartes(x.servicio_nombre).forEach(p=>{if(p.n!=='Sin servicio definido')cnt[p.n]=(cnt[p.n]||0)+1}));
+ const tot=Object.values(cnt).reduce((a,v)=>a+v,0),first=i.done[0];
+ const kp=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+ return `<div class="cliRes">${i.vip?'<span class="chip vip" style="margin:0">⭐ VIP</span> ':''}${i.nueva?'<span class="chip nueva" style="margin:0">Nueva</span> ':''}${i.recuperar?'<span class="chip inact" style="margin:0">Inactiva</span> ':''}
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr)">${kp(i.visitas,'Visitas')}${kp(tot,'Servicios hechos')}${kp(money(i.total),'Total gastado')}</div>
+  ${i.fav?`<div class="mini"><span>Servicio favorito</span><b>${esc(i.fav)} (${cnt[i.fav]} ${cnt[i.fav]===1?'vez':'veces'})</b></div>`:''}
+  ${i.last?`<div class="mini"><span>Último servicio</span><b style="text-align:right">${esc(i.last.servicio_nombre)}<br><small class="muted">${fCorta(i.last.fecha)} · hace ${dd2(i.last.fecha,t)} días</small></b></div>`:''}
+  ${i.visitas?`<div class="mini"><span>Gasto promedio por visita</span><b>${money(i.total/i.visitas)}</b></div>`:''}
+  ${first?`<div class="mini"><span>Clienta desde</span><b>${fCorta(first.fecha)}</b></div>`:''}
+  ${i.next?`<div class="mini"><span>Próxima cita</span><b>${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</b></div>`:''}
+  ${tot>1&&Object.keys(cnt).length>1?`<div class="mini" style="display:block"><span>Servicios que se ha hecho</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<span class="chip" style="margin:0">${esc(n)} × ${v}</span>`).join('')}</div></div>`:''}
+ </div>`}
 function openCli(c){
  editCli=c||null;$('#cliT').textContent=c?c.nombre:'Nueva clienta';
  ['nombre','telefono','cumple','origen','notas'].forEach(k=>fL[k].value=c?.[k]||'');
  $('#cliDel').hidden=!c;disarm($('#cliDel'));
  if(c){const i=info(c),meta=Math.max(2,num(S.ajustes.meta)||6);
   $('#cliExtra').innerHTML=`<div><b>Tarjeta de fidelidad</b> <span class="muted">${i.visitas%meta} de ${meta} sellos${S.ajustes.premio?' · premio: '+esc(S.ajustes.premio):''}</span>${stamps(i.visitas)}</div>
-  <div class="muted">${i.visitas} visitas · total ${money(i.total)}${i.due?' · retoque sugerido '+fCorta(i.due):''}</div>
+  ${cliResumen(c)}
+  <div class="muted">${i.due?'Retoque sugerido '+fCorta(i.due):''}</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="sm primary" data-act="citaPara" data-id="${esc(c.id)}">Agendar cita</button>${waBtn(c.telefono,`Hola ${nombre1(c.nombre)} 💕 te escribimos de IVI Glam Studio.`,'WhatsApp')}</div>
   <div class="hist">${i.cs.slice().sort(byFH).reverse().map(x=>`<div class="mini"><div>${esc(x.servicio_nombre)}<br><span>${fCorta(x.fecha)} ${esc(hh(x.hora))} · ${esc(ESTADOS[x.estado]||x.estado)}</span></div><b>${money(x.estado==='completada'?cobrado(x):x.precio)}</b></div>`).join('')||'<p class="muted">Sin citas todavía.</p>'}</div>`;
  }else $('#cliExtra').innerHTML='';
