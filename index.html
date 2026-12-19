@@ -400,7 +400,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
   <div class="cliTop">
    <details class="ctop segd"><summary><h3>📅 Recordar cita <b class="tabn" id="segN0" hidden></b></h3><span class="segar" aria-hidden="true">▾</span></summary><p class="sum">Clientas con cita confirmada para mañana (el sábado también salen las del lunes). Envíales el recordatorio por WhatsApp y luego toca ✓ para quitarla de la lista.</p><div id="recordar"></div></details>
    <details class="ctop segd"><summary><h3>💬 Cómo les fue <b class="tabn" id="segN1" hidden></b></h3><span class="segar" aria-hidden="true">▾</span></summary><p class="sum">Clientas atendidas hace 2 a 3 días (48 horas después del servicio). Pregúntales cómo les va. Cuando ya le hayas escrito, toca ✓ para quitarla de la lista.</p><div id="seguim"></div></details>
-   <details class="ctop segd"><summary><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><span class="segar" aria-hidden="true">▾</span></summary><p class="sum">Según todas las citas realizadas: clientas de pelo a pelo, lifting o laminado de cejas a las que les toca retoque esta semana o ya se les pasó, y que no tienen cita agendada. Escríbeles para separar turno; cuando ya le hayas escrito, toca ✓ para quitarla de la lista.</p><div id="retoques"></div></details>
+   <details class="ctop segd"><summary><h3>🔁 Retoques por agendar <b class="tabn" id="segN2" hidden></b></h3><span class="segar" aria-hidden="true">▾</span></summary><p class="sum">Según todas las citas realizadas: clientas de pelo a pelo, lifting o laminado de cejas a las que les toca retoque en los próximos 2 días o ya se les pasó, y que no tienen cita agendada. Escríbeles para separar turno; cuando ya le hayas escrito, toca ✓ para quitarla de la lista.</p><div id="retoques"></div></details>
   </div>
  </section>
 
@@ -832,7 +832,7 @@ function renderSeguimiento(){
  const telK=c=>{const d=String(c.telefono||'').replace(/\D/g,'').slice(-9);return d.length===9?d:'id'+c.id};
  const todas=S.clientes.map(c=>({c,i:info(c)})),porTel={};
  todas.forEach(o=>{const k=telK(o.c);(porTel[k]=porTel[k]||[]).push(o)}); /* misma clienta guardada dos veces (mismo teléfono): cuenta su cita más reciente */
- const rs=todas.filter(({c,i})=>i.due&&!i.rlast.retoque_ok&&i.due<=addDays(t,7)&&porTel[telK(c)].every(o=>o.c===c||!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
+ const rs=todas.filter(({c,i})=>i.due&&!i.rlast.retoque_ok&&i.due<=addDays(t,2)&&porTel[telK(c)].every(o=>o.c===c||!o.i.rlast||byFH(o.i.rlast,i.rlast)<=0)).sort((a,b)=>a.i.due.localeCompare(b.i.due));
  $('#retoques').innerHTML=rs.length?rs.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.rtipo?{'pelo a pelo':'Pestañas pelo a pelo',lifting:'Lifting de pestañas',laminado:'Laminado de cejas'}[i.rtipo]:i.rlast.servicio_nombre)}<br>Se lo hizo: ${fCorta(i.rlast.fecha)} · Retoque: ${fCorta(i.due)}${i.due<t?' (ya venció)':''}</span></div><div class="acts">${waBtn(c.telefono,msgRetoque(i.rlast,i.due,i.rtipo),'Escribir')}<button class="sm" data-act="retOk" data-id="${esc(i.rlast.id)}" aria-label="Marcar como hecho (ya le escribí)">✓</button></div></div>`).join(''):'<p class="muted" style="margin:0">Nadie pendiente para esta semana.</p>';
  const tot=rc.length+sg.length+rs.length;
  [['#segN',tot],['#segN0',rc.length],['#segN1',sg.length],['#segN2',rs.length]].forEach(([k,n])=>{$(k).hidden=!n;$(k).textContent=n});
