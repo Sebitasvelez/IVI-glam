@@ -742,7 +742,22 @@ const RTIPO_TXT={'pelo a pelo':'tus pestañas pelo a pelo',lifting:'tu lifting d
 const msgRetoque=(x,due,k)=>{const t=today(),q=`${saludo(x.cliente_nombre)} ¿Cómo te fue con ${k?RTIPO_TXT[k]:svcTexto(x.servicio_nombre,true)}?`;
  return due<t?`${q} Te cuento que tu retoque era el ${fLarga(due)}, ¡ya te toca! ✨ ¿Qué día te cae mejor y a qué hora te agendo? Quedo atenta. 🗓️`
   :`${q} Te cuento que ${due===t?'hoy':'este'} ${fLarga(due)} ya es tu retoque ✨ ¿A qué hora te agendo? Quedo atenta. 🗓️`};
-const msgConfirma=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 ¡tu cita de ${x.servicio_nombre} en IVI Glam Studio quedó confirmada para el ${fLarga(x.fecha)} a las ${hh(x.hora)}! Te esperamos en ${S.ajustes.direccion||'el estudio'}.`;
+/* aviso de cita confirmada (Agenda, citas confirmadas): fecha, hora, ubicación y políticas */
+const msgConfirma=x=>`${saludo(x.cliente_nombre)} Te informo que tu cita en IVI Glam Studio ya está *confirmada* ✨
+
+🗓️ *${fLarga(x.fecha)} a las ${hh(x.hora)}*
+💅 ${x.servicio_nombre}${num(x.abono)?`\nRecibimos tu abono de ${money(x.abono)} 🙌`:''}
+
+📍 ${S.ajustes.direccion||'Puyo'}
+GPS: ${GPS}
+
+📌 *Te recordamos*
+• *Cambios o cancelaciones:* avísanos con mínimo 24 horas de anticipación; de lo contrario se pierde el abono.
+• *Puntualidad:* tenemos 10 minutos de tolerancia. Pasado ese tiempo la cita se pierde, para respetar el horario de las siguientes clientas.
+• Ven *sin acompañante* y con el *tiempo necesario* para tu servicio.
+• Ven *sin maquillaje*, sin rímel.
+
+¡Te esperamos! 💕`;
 
 /* ---------- Agenda ---------- */
 function renderAgenda(){
@@ -767,7 +782,7 @@ function renderAgenda(){
   return `<article class="cita st-${esc(x.estado)}"><div class="hora">${esc(hh(x.hora))}<small>hasta ${pad(Math.floor(fin/60)%24)}:${pad(fin%60)}</small></div>
   <div><b>${esc(x.cliente_nombre)}</b><span class="chip ${esc(x.estado)}">${esc(ESTADOS[x.estado]||x.estado)}</span>${x.origen==='online'?'<span class="chip online">En línea</span>':''}
   <div class="det">${esc(x.servicio_nombre)} · ${x.estado==='completada'?'pagó '+money(cobrado(x))+(x.metodo?' ('+esc(x.metodo)+')':''):money(x.precio)+(num(x.abono)?' · abonó '+money(x.abono)+' · <b>saldo '+money(saldo(x))+'</b>':'')}</div>${x.notas?`<div class="det">${esc(x.notas)}</div>`:''}</div>
-  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?menuAbono(x):''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
+  <div class="acts">${open?waBtn(c.telefono,x.estado==='pendiente'&&x.origen==='online'?msgAbono(x):x.estado==='confirmada'?msgConfirma(x):msgRecordatorio(x),x.estado==='pendiente'&&x.origen==='online'?'Confirmar por WhatsApp':x.estado==='confirmada'?'Notificar cita confirmada':'Recordar por WhatsApp'):''}${x.estado==='pendiente'?menuAbono(x):''}${open?`<button class="sm primary" data-act="cobrar" data-id="${esc(x.id)}">Cobrar</button>`:''}<button class="sm" data-act="editCita" data-id="${esc(x.id)}">Editar</button></div></article>`}).join('')
   :`<div class="empty">No hay citas este día.<br><br><button class="primary" data-act="citaNueva">Agendar una cita</button></div>`;
  const on=S.citas.filter(x=>x.origen==='online'&&x.estado==='pendiente'&&x.fecha>=t).sort(byFH);
  $('#onlineBox').hidden=!on.length;$('#onN').textContent=on.length;
