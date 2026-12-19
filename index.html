@@ -768,10 +768,8 @@ const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svc
 const RTIPO_TXT={'pelo a pelo':'tus pestañas pelo a pelo',lifting:'tu lifting de pestañas',laminado:'tu laminado de cejas'};
 /* retoque: cercano y cálido, con el beneficio de cada servicio */
 const RTIPO_BEN={'pelo a pelo':'así las mantenemos lindas y completas','lifting':'para que tus pestañas sigan con esa curvatura tan bonita','laminado':'para que tus cejas sigan perfectas y definidas'};
-const msgRetoque=(x,due,k)=>{const t=today(),sv=k?RTIPO_TXT[k]:svcTexto(x.servicio_nombre,true),ben=k?RTIPO_BEN[k]:'para que sigas luciendo hermosa';
- const q=`${saludo(x.cliente_nombre)} Espero que estés súper bien y que hayas disfrutado mucho ${sv} ✨`;
- return due<t?`${q} Te escribo porque tu retoque era el ${fLarga(due)} y no quiero que pierdas el efecto tan lindo que logramos. Sé que a veces el tiempo se nos pasa volando 😊 ¿Qué día y a qué hora te queda mejor para agendarte? Quedo atenta. 🗓️`
-  :`${q} Te escribo porque ${due===t?'hoy, '+fLarga(due)+',':'el '+fLarga(due)} ya te toca tu retoque, ${ben}. ¿A qué hora te queda mejor para agendarte? Te guardo tu espacio con mucho cariño. 🗓️`};
+const msgRetoque=(x,due,k)=>{const t=today(),ben=k?RTIPO_BEN[k]:'para que sigas luciendo hermosa';
+ return `${saludo(x.cliente_nombre)} Te escribo porque ${due<t?'tu retoque era el '+fLarga(due)+' y ya te toca':due===t?'hoy, '+fLarga(due)+', ya te toca tu retoque':'el '+fLarga(due)+' ya te toca tu retoque'}, ${ben} ✨ ¿A qué hora te queda mejor para agendarte? Quedo atenta. 🗓️`};
 /* aviso de cita confirmada (Agenda, citas confirmadas): fecha, hora, ubicación y políticas */
 const msgConfirma=x=>`${saludo(x.cliente_nombre)} Te informo que tu cita en IVI Glam Studio ya está *confirmada* ✨
 
