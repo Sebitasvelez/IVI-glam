@@ -728,7 +728,7 @@ function carino(n){const p=String(n||'').trim().split(/\s+/)[0]||'',k=sinTilde(p
  if(DIMIN[k])return DIMIN[k];if(APODOS.includes(k))return p.charAt(0).toUpperCase()+p.slice(1).toLowerCase();return 'bella'}
 const saludo=n=>`Hola ${carino(n)}, ¿cómo estás? 💕`;
 /* recordatorio un día antes de la cita (pestaña Seguimiento) */
-const msgRecordar=x=>{const sl=saldo(x),man=x.fecha===addDays(today(),1);return `${saludo(x.cliente_nombre)} Te recuerdo que ${man?'mañana, '+fLarga(x.fecha)+',':'el '+fLarga(x.fecha)} tienes tu cita de ${x.servicio_nombre} a las ${hh(x.hora)} en IVI Glam Studio ✨${sl?`\n\nEl saldo a cancelar es ${money(sl)}.`:''}\n\n📍 ${S.ajustes.direccion||'Puyo'}\n${GPS}\n\nRecuerda: tienes 10 minutos de tolerancia y ven sin acompañante. Si tienes algún inconveniente, avísame por aquí. ¡Te espero! 💕`};
+const msgRecordar=x=>{const man=x.fecha===addDays(today(),1);return `${saludo(x.cliente_nombre)} Te recuerdo que ${man?'mañana, '+fLarga(x.fecha)+',':'el '+fLarga(x.fecha)} tienes tu cita de ${x.servicio_nombre} a las ${hh(x.hora)} en IVI Glam Studio ✨\n\n📍 ${S.ajustes.direccion||'Puyo'}\n${GPS}\n\nRecuerda: tienes 10 minutos de tolerancia y ven sin acompañante. Si tienes algún inconveniente, avísame por aquí. ¡Te espero! 💕`};
 /* ✓ de recordatorio enviado: se guarda en este teléfono */
 const RECK='ivi-recordadas',recHechas=()=>{try{return JSON.parse(localStorage.getItem(RECK))||{}}catch{return{}}};
 const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre)}? Cualquier inquietud o novedad, me cuentas. ✨`;
