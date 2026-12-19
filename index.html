@@ -472,6 +472,10 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
  <label class="cliRow">Fecha de nacimiento <small class="muted">(opcional, se guarda en la clienta)</small><input name="cumple" type="date"></label>
  <datalist id="dlCli"></datalist>
  <label class="cliRow">Servicio<select name="servicio_id"></select></label>
+ <label class="cliRow" id="lcS2">Otro servicio (opcional)<select name="cs2"></select></label>
+ <label class="cliRow" id="lcS3" hidden>Otro servicio más (opcional)<select name="cs3"></select></label>
+ <label class="cliRow" id="lcS4" hidden>Otro servicio más (opcional)<select name="cs4"></select></label>
+ <p class="muted cliRow" id="citaSuma" style="margin:0;font-size:13px" hidden></p>
  <div class="two">
   <label>Fecha<input name="fecha" type="date" required></label>
   <label>Hora<input name="hora" type="time" required></label>
@@ -875,13 +879,21 @@ let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,150)};
 const dC=$('#dlgCita'),fC=$('#fCita');let editCita=null;
 /* precio 0 = precio variable (ej. alisado: depende del tipo y largo del cabello), se escribe al agendar */
 const precioTxt=s=>num(s.precio)?money(s.precio):'precio a definir';
-function precioVar(){const s=serv(fC.servicio_id.value),v=!!s&&!num(s.precio)&&fC.estado.value!=='bloqueo';fC.precio.required=v;fC.precio.placeholder=v?'Escribe el precio':'';if(v&&!num(fC.precio.value))fC.precio.value=''}
+/* la cita puede llevar hasta 4 servicios: el principal + 3 opcionales (sin repetir) */
+const CEXTRAS=['cs2','cs3','cs4'];
+const citaServs=()=>[fC.servicio_id,...CEXTRAS.map(k=>fC[k])].map(e=>serv(e.value)).filter((s,i,a)=>s&&a.findIndex(y=>y&&y.id===s.id)===i);
+function citaExtrasVis(){$('#lcS3').hidden=!fC.cs2.value&&!fC.cs3.value;$('#lcS4').hidden=!fC.cs3.value&&!fC.cs4.value;
+ const ss=citaServs(),e=$('#citaSuma');e.hidden=ss.length<2;e.textContent=ss.length<2?'':`${ss.length} servicios: precio y duración sumados${ss.some(s=>!num(s.precio))?' (escribe el precio total, incluido el que tiene precio a definir)':''}.`}
+function precioVar(){const v=citaServs().some(s=>!num(s.precio))&&fC.estado.value!=='bloqueo';fC.precio.required=v;fC.precio.placeholder=v?'Escribe el precio':'';if(v&&!num(fC.precio.value))fC.precio.value=''}
 function fillServ(sel,cur){sel.innerHTML=S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(s=>`<option value="${esc(s.id)}" ${s.id===cur?'selected':''}>${esc(s.nombre)} · ${precioTxt(s)}</option>`).join('')}
-function tipoCita(){const b=fC.estado.value==='bloqueo';document.querySelectorAll('#fCita .cliRow').forEach(e=>e.hidden=b);fC.cliente.required=!b}
+function tipoCita(){const b=fC.estado.value==='bloqueo';document.querySelectorAll('#fCita .cliRow').forEach(e=>e.hidden=b);fC.cliente.required=!b;if(!b)citaExtrasVis()}
 function openCita(x,pre){
  editCita=x||null;$('#citaT').textContent=x?(x.estado==='bloqueo'?'Horario bloqueado':'Editar cita'):'Nueva cita';
  $('#dlCli').innerHTML=S.clientes.map(c=>`<option value="${esc(c.nombre)}"></option>`).join('');
  const c=x?cli(x.cliente_id):pre;fillServ(fC.servicio_id,x?.servicio_id);
+ /* cita con varios servicios ("A + B"): si todos están en el catálogo, se muestran por separado */
+ const ns=String(x?.servicio_nombre||'').split(' + ').map(n=>S.servicios.find(s=>s.nombre===n.trim())),ok=ns.length>1&&ns.every(Boolean)&&ns[0].id===x.servicio_id;
+ CEXTRAS.forEach((k,i)=>{fC[k].innerHTML='<option value="">— Ninguno —</option>';fC[k].insertAdjacentHTML('beforeend',fC.servicio_id.innerHTML.replace(/ selected/g,''));fC[k].value=ok&&ns[i+1]?ns[i+1].id:''});citaExtrasVis();
  fC.estado.value=x?.estado||'pendiente';
  fC.cliente.value=x&&x.estado!=='bloqueo'?x.cliente_nombre:(pre?.nombre||'');fC.telefono.value=c?.telefono||'';fC.cumple.value=c?.cumple||'';
  fC.fecha.value=x?.fecha||day;fC.hora.value=x?hh(x.hora):'10:00';
@@ -908,7 +920,8 @@ function checkOverlap(){checkCumple();
 }
 fC.estado.addEventListener('change',()=>{tipoCita();precioVar()});
 fC.cliente.addEventListener('input',checkCumple);fC.cliente.addEventListener('change',checkCumple);
-fC.servicio_id.addEventListener('change',()=>{const s=serv(fC.servicio_id.value);fC.precio.value=s?.precio??'';fC.duracion.value=s?.duracion||60;precioVar();if(s&&!num(s.precio))fC.precio.focus();checkOverlap()});
+function citaServCambio(){citaExtrasVis();const ss=citaServs(),varia=ss.some(s=>!num(s.precio));fC.precio.value=varia?'':ss.reduce((a,s)=>a+num(s.precio),0);fC.duracion.value=ss.reduce((a,s)=>a+(num(s.duracion)||60),0)||60;precioVar();if(varia)fC.precio.focus();checkOverlap()}
+[fC.servicio_id,...CEXTRAS.map(k=>fC[k])].forEach(e=>e.addEventListener('change',citaServCambio));
 fC.hora.addEventListener('change',redondea15);
 ['fecha','hora','duracion','estado'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
 fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c){fC.telefono.value=c.telefono||'';fC.cumple.value=c.cumple||''}checkCumple()});
@@ -926,8 +939,9 @@ fC.addEventListener('submit',async e=>{e.preventDefault();
   if(!c)c=await put('clientes',{nombre:n,telefono:tel||null,cumple:cu});
   else if((tel&&tel!==c.telefono)||(cu&&cu!==c.cumple))c=await put('clientes',{...c,...(tel?{telefono:tel}:{}),...(cu?{cumple:cu}:{})});
   if(!c)return;
-  const s=serv(fC.servicio_id.value);
-  x={...(editCita?{id:editCita.id,origen:editCita.origen,pagado:editCita.pagado,metodo:editCita.metodo}:{}),...base,cliente_id:c.id,cliente_nombre:c.nombre,servicio_id:s?.id||null,servicio_nombre:(editCita&&editCita.servicio_id===s?.id&&editCita.servicio_nombre)?editCita.servicio_nombre:(s?.nombre||''),precio:num(fC.precio.value)};
+  const ss=citaServs(),s=ss[0],nom=ss.map(s=>s.nombre).join(' + ');
+  /* si no se tocaron los servicios, se respeta el nombre guardado (citas viejas o en línea con nombres juntos) */
+  x={...(editCita?{id:editCita.id,origen:editCita.origen,pagado:editCita.pagado,metodo:editCita.metodo}:{}),...base,cliente_id:c.id,cliente_nombre:c.nombre,servicio_id:s?.id||null,servicio_nombre:(editCita&&ss.length===1&&editCita.servicio_id===s?.id&&editCita.servicio_nombre)?editCita.servicio_nombre:nom,precio:num(fC.precio.value)};
  }
  dC.close();const r=await put('citas',x);if(!r)return;day=r.fecha;render();toast(r.estado==='bloqueo'?'Horario bloqueado':'Cita guardada');
  if(r.estado!=='bloqueo'&&abonoNuevo>abonoPrev){await put('caja',{tipo:'ingreso',monto:abonoNuevo-abonoPrev,concepto:`Abono · ${r.servicio_nombre} · ${r.cliente_nombre}`,categoria:'Abonos',metodo:fC.abono_metodo.value,fecha:today(),cita_id:r.id});toast('Abono registrado en caja')}
