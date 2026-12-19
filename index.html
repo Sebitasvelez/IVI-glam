@@ -330,6 +330,7 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 .fidd{padding:12px 14px;border-radius:16px;border:1px solid #f3d9da;background:#fff}.fidd[open]>summary{margin-bottom:10px}.fidd .cliRes{margin-top:8px}
 .cliSel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.cliSel select{font-size:14px;padding:8px 10px;min-height:40px}
 #cliKpis .kpi span{font-size:12px;white-space:nowrap}
+#modo.offline{background:#fff4e0;color:#7a5a1e;border:1px solid #f0d9a8}
 </style>
 </head>
 <body>
@@ -658,13 +659,13 @@ async function upd(t,id,o){
  if(error){toast('No se pudo guardar: '+error.message);return null}
  upLocal(t,data);render();return data;
 }
-async function put(t,o){
+async function put(t,o){if(sinRed())return null;
  const{data,error}=await sb.from(t).upsert(o).select().single();
  if(error){toast('No se pudo guardar: '+error.message);return null}
  upLocal(t,data);render();return data;
 }
-async function del(t,id){const{error}=await sb.from(t).delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}S[t]=S[t].filter(x=>x.id!==id);render()}
-async function putAjustes(p){const{data,error}=await sb.from('ajustes').update(p).eq('id',1).select().single();if(error){toast('No se pudo guardar: '+error.message);return}S.ajustes=data;render();toast('Ajustes guardados')}
+async function del(t,id){if(sinRed())return;const{error}=await sb.from(t).delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}S[t]=S[t].filter(x=>x.id!==id);render()}
+async function putAjustes(p){if(sinRed())return;const{data,error}=await sb.from('ajustes').update(p).eq('id',1).select().single();if(error){toast('No se pudo guardar: '+error.message);return}S.ajustes=data;render();toast('Ajustes guardados')}
 
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10&&d[0]==='0')d='593'+d.slice(1);else if(d.length===9&&d[0]==='9')d='593'+d;return d};
 const waLink=(tel,msg)=>{const n=waNum(tel);return n?`https://wa.me/${n}?text=${encodeURIComponent(msg)}`:''};
@@ -955,7 +956,7 @@ function renderAjustes(){
  $('#equipo').innerHTML=S.admins.map(a=>`<div class="mini">${esc(a.email)}<button class="sm" data-act="delAdmin" data-id="${esc(a.email)}">Quitar</button></div>`).join('');
 }
 
-function render(){if(!dentro)return;renderAgenda();renderClientas();renderSeguimiento();renderCaja();renderAjustes()}
+function render(){if(!dentro)return;guardarCopia();renderAgenda();renderClientas();renderSeguimiento();renderCaja();renderAjustes()}
 let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,150)};
 
 /* ---------- Diálogos ---------- */
@@ -1262,8 +1263,19 @@ async function cargar(){
   const[cl,ci,ca,se,ad,aj]=await Promise.all([todo('clientes'),todo('citas'),todo('caja'),todo('servicios'),todo('admins'),sb.from('ajustes').select('*').eq('id',1).single()]);
   Object.assign(S,{clientes:cl,citas:ci,caja:ca,servicios:se,admins:ad});if(aj.data)S.ajustes=aj.data;
   $('#modo').textContent='';render();
- }catch(e){$('#modo').textContent='No se pudieron cargar los datos: '+(e.message||e)+'. Revisa tu conexión y vuelve a abrir la app.'}
+ }catch(e){if(esRed(e)&&modoOffline())return;$('#modo').textContent='No se pudieron cargar los datos: '+(e.message||e)+'. Revisa tu conexión y vuelve a abrir la app.'}
 }
+/* ---------- Sin internet: copia de los datos en este teléfono ---------- */
+const SNAP='ivi-snap';let offline=false,snapT=0;
+function guardarCopia(){if(offline)return;clearTimeout(snapT);snapT=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({t:Date.now(),d:{clientes:S.clientes,citas:S.citas,caja:S.caja,servicios:S.servicios,admins:S.admins,ajustes:S.ajustes}}))}catch(e){}},800)}
+const copia=()=>{try{return JSON.parse(localStorage.getItem(SNAP))}catch{return null}};
+const esRed=e=>!navigator.onLine||/fetch|network|load failed|conexi|timeout/i.test(String(e?.message||e||''));
+function sinRed(){if(!offline)return false;toast('Sin internet: no se puede guardar. Conéctate e inténtalo de nuevo.');return true}
+function modoOffline(){const c=copia();if(!c)return false;
+ offline=true;Object.assign(S,c.d);dentro=true;$('#login').hidden=true;$('#app').hidden=false;
+ const d=new Date(c.t);$('#modo').innerHTML=`📴 <b>Sin internet.</b> Estás viendo los datos guardados el ${d.getDate()} de ${MESES[d.getMonth()]} a las ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}. Puedes revisar la agenda, clientas y caja; para agendar, cobrar o editar necesitas conexión.`;
+ $('#modo').classList.add('offline');render();return true}
+addEventListener('online',()=>{if(offline){offline=false;$('#modo').classList.remove('offline');toast('Volvió el internet, actualizando…');entrar()}});
 let canal=null;
 function escuchar(){
  if(canal)return;
@@ -1343,7 +1355,9 @@ const fG=$('#fLogin');let registro=false;
 const msg=(t,err)=>{const m=$('#lgMsg');m.textContent=t;m.className=err?'err':''};
 function pantallaLogin(){dentro=false;$('#app').hidden=true;$('#login').hidden=false}
 async function entrar(){
- const{data:ok,error}=await sb.rpc('reclamar_admin');
+ if(!navigator.onLine&&modoOffline())return;
+ let ok,error;try{({data:ok,error}=await sb.rpc('reclamar_admin'))}catch(e){error=e}
+ if(error&&esRed(error)&&modoOffline())return;
  if(error||!ok){pantallaLogin();msg('Tu cuenta aún no tiene acceso. Pide que agreguen tu correo en Ajustes → Quién puede entrar.',true);return}
  dentro=true;$('#login').hidden=true;$('#app').hidden=false;await cargar();escuchar();avisoDeURL();pushEstado();
 }
@@ -1361,9 +1375,11 @@ fG.addEventListener('submit',async e=>{e.preventDefault();const em=fG.email.valu
   if(error){msg(error.message==='Invalid login credentials'?'Correo o contraseña incorrectos.':error.message==='Email not confirmed'?'Primero confirma tu correo con el enlace que te enviamos.':error.message,true);return}
   entrar()}
 });
-$('#salir').addEventListener('click',async()=>{await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}pantallaLogin();msg('')});
+$('#salir').addEventListener('click',async()=>{localStorage.removeItem(SNAP);offline=false;await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}pantallaLogin();msg('')});
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){pantallaLogin();fG.dataset.reset='1';$('#lgTitle').textContent='Escribe tu nueva contraseña.';$('#lgBtn').textContent='Guardar contraseña';fG.email.required=false}});
-(async()=>{const{data:{session}}=await sb.auth.getSession();if(session&&!fG.dataset.reset)entrar();else pantallaLogin()})();
+(async()=>{if(!navigator.onLine&&modoOffline())return;
+ let session=null;try{({data:{session}}=await Promise.race([sb.auth.getSession(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),5000))]))}catch(e){if(modoOffline())return}
+ if(session&&!fG.dataset.reset)entrar();else if(!session&&copia()&&!navigator.onLine)modoOffline();else pantallaLogin()})();
 document.addEventListener('gesturestart',e=>e.preventDefault());
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
