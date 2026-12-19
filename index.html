@@ -655,17 +655,21 @@ const toastEl=$('#toast');let tt;
 function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),3000)}
 function upLocal(t,o){const a=S[t],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o)}
 async function upd(t,id,o){
+ if(offline){const x=S[t].find(x=>x.id===id);return x?put(t,{...x,...o}):null}
  const{data,error}=await sb.from(t).update(o).eq('id',id).select().single();
+ if(error&&esRed(error)){pasarOffline();const x=S[t].find(x=>x.id===id);return x?put(t,{...x,...o}):null}
  if(error){toast('No se pudo guardar: '+error.message);return null}
  upLocal(t,data);render();return data;
 }
-async function put(t,o){if(sinRed())return null;
+async function put(t,o){
+ if(offline)return putLocal(t,o);
  const{data,error}=await sb.from(t).upsert(o).select().single();
+ if(error&&esRed(error)){pasarOffline();return putLocal(t,o)}
  if(error){toast('No se pudo guardar: '+error.message);return null}
  upLocal(t,data);render();return data;
 }
-async function del(t,id){if(sinRed())return;const{error}=await sb.from(t).delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}S[t]=S[t].filter(x=>x.id!==id);render()}
-async function putAjustes(p){if(sinRed())return;const{data,error}=await sb.from('ajustes').update(p).eq('id',1).select().single();if(error){toast('No se pudo guardar: '+error.message);return}S.ajustes=data;render();toast('Ajustes guardados')}
+async function del(t,id){if(offline){delLocal(t,id);return}const{error}=await sb.from(t).delete().eq('id',id);if(error&&esRed(error)){pasarOffline();delLocal(t,id);return}if(error){toast('No se pudo borrar: '+error.message);return}S[t]=S[t].filter(x=>x.id!==id);render()}
+async function putAjustes(p){if(offline){S.ajustes={...S.ajustes,...p};encolar({op:'aj',p});render();toast('Guardado en el teléfono; se enviará al volver el internet');return}const{data,error}=await sb.from('ajustes').update(p).eq('id',1).select().single();if(error){toast('No se pudo guardar: '+error.message);return}S.ajustes=data;render();toast('Ajustes guardados')}
 
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10&&d[0]==='0')d='593'+d.slice(1);else if(d.length===9&&d[0]==='9')d='593'+d;return d};
 const waLink=(tel,msg)=>{const n=waNum(tel);return n?`https://wa.me/${n}?text=${encodeURIComponent(msg)}`:''};
@@ -1096,7 +1100,8 @@ function openCli(c){
 fL.addEventListener('submit',async e=>{e.preventDefault();
  const c={...(editCli?{id:editCli.id}:{})};['nombre','telefono','cumple','origen','notas'].forEach(k=>c[k]=fL[k].value.trim()||null);
  dL.close();const r=await put('clientes',c);if(!r)return;
- if(editCli&&editCli.nombre!==r.nombre){const{error}=await sb.from('citas').update({cliente_nombre:r.nombre}).eq('cliente_id',r.id);if(!error)S.citas.forEach(x=>{if(x.cliente_id===r.id)x.cliente_nombre=r.nombre});render()}
+ if(editCli&&editCli.nombre!==r.nombre&&offline){for(const x of S.citas.filter(x=>x.cliente_id===r.id))await put('citas',{...x,cliente_nombre:r.nombre})}
+ else if(editCli&&editCli.nombre!==r.nombre){const{error}=await sb.from('citas').update({cliente_nombre:r.nombre}).eq('cliente_id',r.id);if(!error)S.citas.forEach(x=>{if(x.cliente_id===r.id)x.cliente_nombre=r.nombre});render()}
  toast('Clienta guardada');
 });
 
@@ -1142,6 +1147,7 @@ document.addEventListener('click',async e=>{
  else if(act==='cobrar'){const x=S.citas.find(x=>x.id===id);if(x)openCobro(x)}
  else if(act==='delCita'){if(armed(b)&&editCita){dC.close();await del('citas',editCita.id);toast('Cita borrada')}}
  else if(act==='editCli')openCli(cli(id));
+ else if(act==='cerrarAviso'){$('#modo').classList.remove('offline');$('#modo').textContent='';bannerOffline()}
  else if(act==='cliFil'){cliFil=cliFil===id&&id!=='todas'?'todas':id;renderClientas()}
  else if(act==='askDelCli'){const c=cli(id);if(!c)return;delCliId=id;$('#delCliT').textContent=`¿Eliminar a ${c.nombre}?`;dDC.showModal()}
  else if(act==='delCliSi'){dDC.close();const c=cli(delCliId);if(c){await del('clientes',c.id);toast('Clienta eliminada (sus citas se conservan)')}}
@@ -1251,7 +1257,8 @@ fNd.addEventListener('submit',async e=>{e.preventDefault();
  const filas=dias.map(f=>{const t=ndTramo(f,parte);return t&&{fecha:f,hora:t.hora,duracion:t.duracion,estado:'bloqueo',cliente_id:null,cliente_nombre:'Horario bloqueado',servicio_id:null,servicio_nombre:'',precio:0,notas:`${NODISP} (${txt}): ${motivo}`}}).filter(Boolean);
  if(!filas.length){toast('Ese horario no tiene horas para bloquear');return}
  const n=ndCitas().length;
- const{data,error}=await sb.from('citas').insert(filas).select();if(error){toast('No se pudo guardar: '+error.message);return}
+ let data,error;if(!offline)({data,error}=await sb.from('citas').insert(filas).select());
+ if(offline||(error&&esRed(error))){pasarOffline();data=filas.map(f=>putLocal('citas',f))}else if(error){toast('No se pudo guardar: '+error.message);return}
  data.forEach(r=>upLocal('citas',r));dNd.close();render();
  toast(`Día marcado como no disponible${n?` · ${n} cita${n===1?'':'s'} se mantienen`:''}`)});
 
@@ -1260,22 +1267,51 @@ async function todo(t,col){let out=[],from=0;for(;;){const{data,error}=await sb.
 async function cargar(){
  $('#modo').textContent='Cargando datos…';
  try{
+  const hechas=await sincronizar();if(offline&&modoOffline())return;
   const[cl,ci,ca,se,ad,aj]=await Promise.all([todo('clientes'),todo('citas'),todo('caja'),todo('servicios'),todo('admins'),sb.from('ajustes').select('*').eq('id',1).single()]);
   Object.assign(S,{clientes:cl,citas:ci,caja:ca,servicios:se,admins:ad});if(aj.data)S.ajustes=aj.data;
-  $('#modo').textContent='';render();
+  $('#modo').textContent='';$('#modo').classList.remove('offline');render();bannerOffline();revisarCruces(hechas);
  }catch(e){if(esRed(e)&&modoOffline())return;$('#modo').textContent='No se pudieron cargar los datos: '+(e.message||e)+'. Revisa tu conexión y vuelve a abrir la app.'}
 }
-/* ---------- Sin internet: copia de los datos en este teléfono ---------- */
-const SNAP='ivi-snap';let offline=false,snapT=0;
-function guardarCopia(){if(offline)return;clearTimeout(snapT);snapT=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({t:Date.now(),d:{clientes:S.clientes,citas:S.citas,caja:S.caja,servicios:S.servicios,admins:S.admins,ajustes:S.ajustes}}))}catch(e){}},800)}
+/* ---------- Sin internet: copia de los datos en este teléfono + cambios pendientes ----------
+   Sin señal la app abre con la última copia. Lo que se agenda, cobra o edita se guarda en el teléfono
+   (cola 'ivi-cola') y se envía solo cuando vuelve el internet; después se revisa si alguna cita se cruzó. */
+const SNAP='ivi-snap',COLA='ivi-cola';let offline=false,snapT=0;
+function guardarCopia(){clearTimeout(snapT);snapT=setTimeout(()=>{try{localStorage.setItem(SNAP,JSON.stringify({t:offline?(copia()?.t||Date.now()):Date.now(),d:{clientes:S.clientes,citas:S.citas,caja:S.caja,servicios:S.servicios,admins:S.admins,ajustes:S.ajustes}}))}catch(e){}},400)}
 const copia=()=>{try{return JSON.parse(localStorage.getItem(SNAP))}catch{return null}};
+const cola=()=>{try{return JSON.parse(localStorage.getItem(COLA))||[]}catch{return[]}};
+const setCola=q=>localStorage.setItem(COLA,JSON.stringify(q));
+const encolar=c=>{const q=cola();q.push(c);setCola(q);bannerOffline()};
 const esRed=e=>!navigator.onLine||/fetch|network|load failed|conexi|timeout/i.test(String(e?.message||e||''));
-function sinRed(){if(!offline)return false;toast('Sin internet: no se puede guardar. Conéctate e inténtalo de nuevo.');return true}
+const nuevoId=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+function putLocal(t,o){const r={...o};if(!r.id)r.id=nuevoId();if(!r.creado)r.creado=new Date().toISOString();
+ upLocal(t,r);encolar({op:'put',t,o:r});render();toast('Guardado en el teléfono; se enviará al volver el internet');return r}
+function delLocal(t,id){S[t]=S[t].filter(x=>x.id!==id);encolar({op:'del',t,id});render()}
+function bannerOffline(){const n=cola().length,e=$('#modo');if(!offline&&!n){if(e.classList.contains('offline')){e.classList.remove('offline');e.textContent=''}return}
+ const c=copia(),d=new Date(c?.t||Date.now());e.classList.add('offline');
+ e.innerHTML=offline?`📴 <b>Sin internet.</b> Datos guardados el ${d.getDate()} de ${MESES[d.getMonth()]} a las ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}. Puedes agendar, cobrar y editar: se guarda en el teléfono y se envía solo cuando vuelva la señal.${n?`<br>⏳ <b>${n} cambio${n===1?'':'s'} por enviar.</b>`:''}`:`⏳ Enviando ${n} cambio${n===1?'':'s'} guardados sin internet…`}
+function pasarOffline(){if(offline)return;offline=true;bannerOffline()}
 function modoOffline(){const c=copia();if(!c)return false;
- offline=true;Object.assign(S,c.d);dentro=true;$('#login').hidden=true;$('#app').hidden=false;
- const d=new Date(c.t);$('#modo').innerHTML=`📴 <b>Sin internet.</b> Estás viendo los datos guardados el ${d.getDate()} de ${MESES[d.getMonth()]} a las ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}. Puedes revisar la agenda, clientas y caja; para agendar, cobrar o editar necesitas conexión.`;
- $('#modo').classList.add('offline');render();return true}
-addEventListener('online',()=>{if(offline){offline=false;$('#modo').classList.remove('offline');toast('Volvió el internet, actualizando…');entrar()}});
+ offline=true;Object.assign(S,c.d);dentro=true;$('#login').hidden=true;$('#app').hidden=false;bannerOffline();render();return true}
+/* envía los cambios pendientes en orden; si se corta la señal, se detiene y sigue la próxima vez */
+let sincronizando=false;
+async function sincronizar(){const q=cola();if(!q.length||sincronizando)return[];sincronizando=true;bannerOffline();const hechas=[];
+ try{while(cola().length){const c=cola()[0];let error;
+  if(c.op==='put')({error}=await sb.from(c.t).upsert(c.o));
+  else if(c.op==='del')({error}=await sb.from(c.t).delete().eq('id',c.id));
+  else if(c.op==='aj')({error}=await sb.from('ajustes').update(c.p).eq('id',1));
+  if(error&&esRed(error)){pasarOffline();break}
+  if(error)toast('Un cambio no se pudo enviar: '+error.message);
+  else if(c.op==='put'&&c.t==='citas')hechas.push(c.o.id);
+  setCola(cola().slice(1))}}
+ finally{sincronizando=false}
+ return hechas}
+/* después de enviar: ¿alguna cita hecha sin internet quedó cruzada con otra (por ejemplo, una reserva en línea)? */
+function revisarCruces(ids){const cs=[...new Set(ids)].map(id=>S.citas.find(x=>x.id===id)).filter(x=>x&&OCUPA(x)&&x.estado!=='bloqueo');
+ const msgs=cs.map(x=>{const a=toMin(x.hora),b=a+num(x.duracion||60),o=S.citas.find(y=>y.id!==x.id&&y.fecha===x.fecha&&OCUPA(y)&&toMin(y.hora)<b&&a<toMin(y.hora)+num(y.duracion||60));
+  return o&&`${esc(x.cliente_nombre)} (${fCorta(x.fecha)} ${esc(hh(x.hora))}) se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':esc(o.cliente_nombre)+' ('+esc(hh(o.hora))+')'}`}).filter(Boolean);
+ if(msgs.length){const e=$('#modo');e.classList.add('offline');e.innerHTML=`⚠️ <b>Revisa estas citas hechas sin internet:</b><br>${msgs.join('<br>')}<br><button class="sm" data-act="cerrarAviso" style="margin-top:8px">Entendido</button>`}}
+addEventListener('online',()=>{if(offline){offline=false;toast('Volvió el internet, enviando y actualizando…');entrar()}});
 let canal=null;
 function escuchar(){
  if(canal)return;
@@ -1375,7 +1411,7 @@ fG.addEventListener('submit',async e=>{e.preventDefault();const em=fG.email.valu
   if(error){msg(error.message==='Invalid login credentials'?'Correo o contraseña incorrectos.':error.message==='Email not confirmed'?'Primero confirma tu correo con el enlace que te enviamos.':error.message,true);return}
   entrar()}
 });
-$('#salir').addEventListener('click',async()=>{localStorage.removeItem(SNAP);offline=false;await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}pantallaLogin();msg('')});
+$('#salir').addEventListener('click',async()=>{if(cola().length&&!confirm('Hay cambios hechos sin internet que aún no se envían. Si sales se perderán. ¿Salir igual?'))return;localStorage.removeItem(SNAP);localStorage.removeItem(COLA);offline=false;await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}pantallaLogin();msg('')});
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){pantallaLogin();fG.dataset.reset='1';$('#lgTitle').textContent='Escribe tu nueva contraseña.';$('#lgBtn').textContent='Guardar contraseña';fG.email.required=false}});
 (async()=>{if(!navigator.onLine&&modoOffline())return;
  let session=null;try{({data:{session}}=await Promise.race([sb.auth.getSession(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),5000))]))}catch(e){if(modoOffline())return}
