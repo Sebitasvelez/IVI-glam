@@ -328,6 +328,8 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 #cliOrigen small{color:var(--muted)}
 .cliRes>.chip{align-self:flex-start}.cliRes{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;background:#fdf6f6;border:1px solid #f3d9da}.cliRes .kpis{margin:6px 0}
 .fidd{padding:12px 14px;border-radius:16px;border:1px solid #f3d9da;background:#fff}.fidd[open]>summary{margin-bottom:10px}.fidd .cliRes{margin-top:8px}
+.cliSel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.cliSel select{font-size:14px;padding:8px 10px;min-height:40px}
+#cliKpis .kpi span{font-size:12px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -378,16 +380,15 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 
  <section id="v-clientas" class="view" hidden>
   <div class="bar"><h2>Clientas</h2><button class="sq" id="qBtn" aria-label="Buscar clienta" aria-expanded="false" aria-controls="qWrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="primary" id="nuevaClienta">Nueva clienta</button><button class="sm" id="cliExcel" style="margin-left:8px">⬇ Excel</button></div>
-  <div class="cliTop">
-   <div class="ctop"><h3>🎂 Cumpleañeras del mes</h3><div id="cumples"></div></div>
+  <div id="qWrap" hidden style="margin-bottom:10px"><input id="q" type="search" placeholder="Buscar por nombre o teléfono en toda la base" aria-label="Buscar clienta"></div>
+  <div class="kpis" id="cliKpis" role="group" aria-label="Filtrar clientas"></div>
+  <div class="cliSel">
+   <select id="cliSvc" aria-label="Filtrar por servicio"></select>
+   <select id="cliOrd" aria-label="Ordenar"><option value="az">Orden: A-Z</option><option value="visitas">Orden: más visitas</option><option value="gasto">Orden: más gasto</option><option value="ultima">Orden: última visita</option></select>
   </div>
-  <div id="qWrap" hidden style="margin-bottom:10px"><input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar clienta"></div>
-  <div class="kpis" id="cliKpis"></div>
-  <p class="sum" id="cliOrigen" style="margin:6px 0 10px"></p>
-  <div class="fchips" id="cliFil" role="group" aria-label="Filtrar clientas"></div>
-  <div class="two" style="margin:8px 0 6px">
-   <label>Por servicio<select id="cliSvc"></select></label>
-   <label>Ordenar por<select id="cliOrd"><option value="az">Nombre (A-Z)</option><option value="visitas">Más visitas</option><option value="gasto">Más gasto</option><option value="ultima">Última visita</option></select></label>
+  <div class="cliTop">
+   <details class="ctop segd"><summary><h3>🎂 Cumpleañeras del mes <b class="tabn" id="cumN" hidden></b></h3><span class="segar" aria-hidden="true">▾</span></summary><div id="cumples"></div></details>
+   <details class="ctop segd"><summary><h3>📊 Cómo nos conocieron</h3><span class="segar" aria-hidden="true">▾</span></summary><div id="cliOrigen"></div></details>
   </div>
   <p class="sum" id="cliStats"></p>
   <div id="cliList" class="cards"></div>
@@ -856,21 +857,21 @@ function cliTop(){if(topCache&&topCache.k===S.citas.length+'|'+S.clientes.length
 const msgExtranamos=(c,i)=>`${saludo(c.nombre)} ¡Te extrañamos en IVI Glam Studio! ✨ Hace un tiempito no te vemos${i.fav?` y tus ${i.fav.toLowerCase().replace(/^pestañas /,'pestañas ')} merecen un mimo`:''}. ¿Te agendo una cita? Cuéntame qué día te queda mejor. 💕`;
 function renderClientas(){topCache=null;
  const mm=today().slice(5,7),cs=S.clientes.filter(c=>c.cumple&&c.cumple.slice(5,7)===mm).sort((a,b)=>a.cumple.slice(8).localeCompare(b.cumple.slice(8)));
+ $('#cumN').hidden=!cs.length;$('#cumN').textContent=cs.length;
  $('#cumples').innerHTML=cs.length?cs.map(c=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${parse(c.cumple).getDate()} de ${MESES[parse(c.cumple).getMonth()]}</span></div>${waBtn(c.telefono,`¡Feliz cumpleaños ${nombre1(c.nombre)}! 🎂 En IVI Glam Studio te regalamos un detalle especial en tu próxima cita este mes 💕`,'Felicitar')}</div>`).join(''):'<p class="muted" style="margin:0">Ninguna este mes.</p>';
  const q=$('#q').value.trim().toLowerCase(),t=today();
  const all=S.clientes.map(c=>({c,i:cliPerfil(c)}));
  const n=f=>all.filter(({i})=>i[f]).length,act=n('activa'),nue=n('nueva'),rec=n('recuperar');
- $('#cliKpis').innerHTML=[['todas',S.clientes.length,'Clientas'],['activas',act,'Activas'],['nuevas',nue,'Nuevas'],['recuperar',rec,'Por recuperar']].map(([f,v,l])=>`<button class="kpi${cliFil===f?' on':''}" data-act="cliFil" data-id="${f}"><b>${v}</b><span>${l}</span></button>`).join('');
+ $('#cliKpis').innerHTML=[['todas',S.clientes.length,'Todas'],['frecuentes',n('vip'),'⭐ Frecuentes'],['nuevas',nue,'🆕 Nuevas'],['recuperar',rec,'💤 Recuperar']].map(([f,v,l])=>`<button class="kpi${cliFil===f?' on':''}" aria-pressed="${cliFil===f}" data-act="cliFil" data-id="${f}"><b>${v}</b><span>${l}</span></button>`).join('');
  const org={};all.forEach(({c})=>{const o=c.origen||'Sin dato';org[o]=(org[o]||0)+1});
- $('#cliOrigen').innerHTML='<b>Cómo nos conocieron:</b> '+Object.entries(org).sort((a,b)=>(a[0]==='Sin dato')-(b[0]==='Sin dato')||b[1]-a[1]).map(([o,v])=>`${esc(o)} ${v}`).join(' · ')+(org['Sin dato']?' <small>(complétalo en la ficha de cada clienta)</small>':'');
- $('#cliFil').innerHTML=[['todas','Todas'],['frecuentes','⭐ Frecuentes'],['nuevas','🆕 Nuevas'],['recuperar','💤 Por recuperar'],['activas','Activas']].map(([f,l])=>`<button class="sm${cliFil===f?' primary':''}" data-act="cliFil" data-id="${f}" aria-pressed="${cliFil===f}">${l}</button>`).join('');
+ $('#cliOrigen').innerHTML=Object.entries(org).sort((a,b)=>(a[0]==='Sin dato')-(b[0]==='Sin dato')||b[1]-a[1]).map(([o,v])=>`<div class="mini"><span>${esc(o)}</span><b>${v} · ${Math.round(v/(S.clientes.length||1)*100)}%</b></div>`).join('')+(org['Sin dato']?'<p class="muted" style="margin:6px 0 0;font-size:13px">Complétalo en la ficha de cada clienta para saber qué red te trae más clientas.</p>':'');
  const svs={};all.forEach(({i})=>i.svcs.forEach(v=>svs[v]=(svs[v]||0)+1));
- const sel=$('#cliSvc'),cur=sel.value;sel.innerHTML='<option value="">Todos los servicios</option>'+Object.entries(svs).sort((a,b)=>b[1]-a[1]).map(([v,k])=>`<option value="${esc(v)}">${esc(v)} (${k})</option>`).join('');sel.value=svs[cur]?cur:'';
+ const sel=$('#cliSvc'),cur=sel.value;sel.innerHTML='<option value="">Servicio: todos</option>'+Object.entries(svs).sort((a,b)=>b[1]-a[1]).map(([v,k])=>`<option value="${esc(v)}">${esc(v)} (${k})</option>`).join('');sel.value=svs[cur]?cur:'';
  const ord=$('#cliOrd').value,sv=sel.value;
  const pasa=({i})=>cliFil==='todas'||(cliFil==='frecuentes'?i.vip:cliFil==='nuevas'?i.nueva:cliFil==='recuperar'?i.recuperar:i.activa);
  const l=all.filter(({c})=>!q||String(c.nombre).toLowerCase().includes(q)||String(c.telefono||'').includes(q)).filter(o=>q||pasa(o)).filter(({i})=>q||!sv||i.svcs.includes(sv))
   .sort(ord==='visitas'||(cliFil==='frecuentes'&&ord==='az')?(a,b)=>b.i.visitas-a.i.visitas||b.i.total-a.i.total:ord==='gasto'?(a,b)=>b.i.total-a.i.total:ord==='ultima'?(a,b)=>String(b.i.last?.fecha||'').localeCompare(String(a.i.last?.fecha||'')):(a,b)=>String(a.c.nombre).localeCompare(String(b.c.nombre),'es'));
- $('#cliStats').textContent=q?`${l.length} resultado${l.length===1?'':'s'} en toda la base de clientas`:`${l.length} clienta${l.length===1?'':'s'}${cliFil!=='todas'||sv||q?' con este filtro':''}${cliFil==='frecuentes'?' · tu top 10 por visitas y gasto':cliFil==='recuperar'?' · no vienen hace más de 60 días y no tienen cita':''}`;
+ $('#cliStats').textContent=q?`${l.length} resultado${l.length===1?'':'s'} en toda la base de clientas`:`${l.length} clienta${l.length===1?'':'s'}${cliFil!=='todas'||sv||q?' con este filtro':` · ${act} activas (vinieron en los últimos 60 días o tienen cita)`}${cliFil==='frecuentes'?' · tu top 10 por visitas y gasto':cliFil==='recuperar'?' · no vienen hace más de 60 días y no tienen cita':''}`;
  if(cliFil==='recuperar'&&!q){$('#cliList').innerHTML=l.length?'<div class="ctop">'+l.map(({c,i})=>`<div class="mini"><div>${esc(c.nombre)}<br><span>${esc(i.fav||i.last.servicio_nombre)} · última vez hace ${dd2(i.last.fecha,t)} días · ${i.visitas} visita${i.visitas===1?'':'s'}</span></div><div class="acts">${waBtn(c.telefono,msgExtranamos(c,i),'Te extrañamos')||'<span class="muted" style="font-size:13px">sin teléfono</span>'}<button class="sm" data-act="editCli" data-id="${esc(c.id)}">Ver</button></div></div>`).join('')+'</div>':'<div class="empty">Nadie por recuperar con este filtro ✨</div>';return}
  $('#cliList').innerHTML=l.length?l.map(({c,i})=>`<div class="swr"><button class="swdel" data-act="askDelCli" data-id="${esc(c.id)}" aria-label="Eliminar a ${esc(c.nombre)}" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>Eliminar</button><button class="card" data-act="editCli" data-id="${esc(c.id)}"><b>${esc(c.nombre)}</b>${i.vip?'<span class="chip vip">⭐ VIP</span>':''}${i.nueva?'<span class="chip nueva">Nueva</span>':''}${i.recuperar?'<span class="chip inact">Inactiva</span>':''}<span class="meta">${esc(c.telefono||'sin teléfono')}</span>${stamps(i.visitas)}<span class="meta">${i.visitas} visita${i.visitas===1?'':'s'} · ${money(i.total)}${c.origen?' · vino por '+esc(c.origen):''}</span>${i.fav?`<br><span class="meta">Su servicio favorito: ${esc(i.fav)}</span>`:''}${i.last?`<br><span class="meta">Último: ${esc(i.last.servicio_nombre)} · ${(n=>n===0?'hoy':n===1?'ayer':'hace '+n+' días')(Math.round((parse(t)-parse(i.last.fecha))/864e5))}</span>`:''}${i.next?`<br><span class="meta">Próxima cita: ${fCorta(i.next.fecha)} ${esc(hh(i.next.hora))}</span>`:i.due?`<br><span class="meta" style="color:var(--rose)">Retoque ${i.due<t?'vencido':'sugerido'}: ${fCorta(i.due)}</span>`:''}</button></div>`).join('')
   :`<div class="empty">${q?'Ninguna clienta coincide con la búsqueda.':'Aún no hay clientas. Se crean solas al agendar una cita, o con "Nueva clienta".'}</div>`;
