@@ -764,7 +764,7 @@ const saludo=n=>`Hola ${carino(n)}, ¿cómo estás? 💕`;
 const msgRecordar=x=>{const man=x.fecha===addDays(today(),1);return `${saludo(x.cliente_nombre)} Te recuerdo que ${man?'mañana, '+fLarga(x.fecha)+',':'el '+fLarga(x.fecha)} tienes tu cita de ${x.servicio_nombre} a las ${hh(x.hora)} en IVI Glam Studio ✨\n\n📍 ${S.ajustes.direccion||'Puyo'}\n${GPS}\n\nRecuerda: tienes 10 minutos de tolerancia y ven sin acompañante. Si tienes algún inconveniente, avísame por aquí. ¡Te espero! 💕`};
 /* ✓ de recordatorio enviado: se guarda en este teléfono */
 const RECK='ivi-recordadas',recHechas=()=>{try{return JSON.parse(localStorage.getItem(RECK))||{}}catch{return{}}};
-const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre).replace(/pestañas/g,'pestañitas').replace(/cejas/g,'cejitas')}? Cualquier inquietud o novedad, me cuentas. ✨`;
+const msgSeguimiento=x=>`${saludo(x.cliente_nombre)} ¿Cómo te ha ido con ${svcTexto(x.servicio_nombre)}? Cualquier inquietud o novedad, me cuentas. ✨`;
 const RTIPO_TXT={'pelo a pelo':'tus pestañas pelo a pelo',lifting:'tu lifting de pestañas',laminado:'tu laminado de cejas'};
 /* retoque: cercano y cálido, con el beneficio de cada servicio */
 const RTIPO_BEN={'pelo a pelo':'para que tus pestañitas sigan lindas y completas','lifting':'para que tus pestañitas sigan con esa curvatura tan bonita','laminado':'para que tus cejitas sigan perfectas y definidas'};
