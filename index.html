@@ -331,6 +331,16 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
 .cliSel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.cliSel select{font-size:14px;padding:8px 10px;min-height:40px}
 #cliKpis .kpi span{font-size:12px;white-space:nowrap}
 #modo.offline{background:#fff4e0;color:#7a5a1e;border:1px solid #f0d9a8}
+.cupos{padding:0 14px 16px;display:grid;gap:12px}
+.cupSem{display:flex;gap:8px}.cupSem button{flex:1}
+.cupSem button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+.cupDia{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #f6e4e4}
+.cupDia>b{flex:0 0 64px;font-weight:600}
+.cupDia>div{display:flex;flex-wrap:wrap;gap:6px}
+.cupDia button{min-width:68px;min-height:44px;background:#fff}
+#cupMsg{margin:0 0 8px;padding:10px 12px;border-radius:14px;background:#fff;font-size:14px;user-select:text;-webkit-user-select:text}
+#cupCopiar{width:100%}
+#cuposbox summary small{display:block}
 </style>
 </head>
 <body>
@@ -370,6 +380,12 @@ details.svcard[open]>summary{border-bottom:1px solid #f6e6e7}
    <button class="primary" id="nuevaCita">Nueva cita</button>
    <button id="noDisp">🚫 No disponible</button>
   </div>
+  <details class="calbox" id="cuposbox"><summary><span id="cupSum"></span><i aria-hidden="true">▾</i></summary><div class="cupos">
+   <div class="cupSem" role="group" aria-label="Semana"><button type="button" class="sm" data-act="cupSem" data-id="0">Esta semana</button><button type="button" class="sm" data-act="cupSem" data-id="1">Próxima semana</button></div>
+   <select id="cupSvc" aria-label="Cupos para el servicio"></select>
+   <div id="cupDias"></div>
+   <div id="cupMsgBox"><p id="cupMsg"></p><button type="button" class="primary" id="cupCopiar">Copiar para WhatsApp</button></div>
+  </div></details>
   <details class="calbox" id="calbox"><summary><span id="calSum"></span><i aria-hidden="true">▾</i></summary><div class="mes" id="mes"></div></details>
   <div>
    <div>
@@ -825,6 +841,53 @@ function renderAgenda(){
  $('#hoyCaja').innerHTML=`<div class="hr">Entró<b class="pos">${money(hi)}</b></div><div class="hr">Salió<b class="neg">${money(he)}</b></div><div class="hr tot">Saldo<b>${money(hi-he)}</b></div>`;
 }
 
+/* ---------- Cupos disponibles (mismas reglas de turnos que la reserva en línea, sin las 48 h de anticipación) ---------- */
+let cupSem=null,cupSvc='';
+function horasLibres(f,dur){
+ const r=(S.ajustes.horario||{})[parse(f).getDay()];if(!Array.isArray(r))return[];
+ const A=S.ajustes,ini=toMin(r[0]),fin=toMin(r[1]),paso=num(A.turno_cada)||120,desc=num(A.descanso??15),ult=A.ultimo_turno?toMin(A.ultimo_turno):fin;
+ const ahora=new Date(),limite=f===today()?ahora.getHours()*60+ahora.getMinutes():0;
+ const busy=S.citas.filter(x=>x.fecha===f&&OCUPA(x)).map(x=>[toMin(x.hora),toMin(x.hora)+num(x.duracion||60)]).sort((x,y)=>x[0]-y[0]);
+ const libre=t=>t>=ini&&t>=limite&&t<=ult&&t+dur<=fin&&!busy.some(([a,b])=>t<b+desc&&a<t+dur+desc);
+ const out=new Set();
+ for(const an of [ini,...busy.map(([,b])=>b+desc)].filter(t=>t>=ini)){const sig=busy.find(([a])=>a>=an),tope=sig?sig[0]:Infinity;
+  if(busy.some(([a,b])=>an>a&&an<b))continue;
+  for(let t=an;t<tope&&t<=ult;t+=paso)if(libre(t))out.add(t)}
+ return [...out].sort((a,b)=>a-b);
+}
+const durCorta=m=>{const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?' '+r:''}`:`${r} min`};
+const hCorta=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
+const unir=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+function semanaCupos(n,dur){
+ const t=today(),lun=addDays(t,-((parse(t).getDay()+6)%7)+7*n),out=[];
+ for(let i=0;i<7;i++){const f=addDays(lun,i),r=(S.ajustes.horario||{})[parse(f).getDay()];
+  if(f<t||!Array.isArray(r))continue;
+  out.push({f,horas:horasLibres(f,dur),noDisp:S.citas.some(x=>x.fecha===f&&esNoDisp(x)&&toMin(x.hora)<=toMin(r[0])&&toMin(x.hora)+num(x.duracion)>=toMin(r[1]))})}
+ return out;
+}
+/* ofrece máximo 3 horarios, repartidos entre días */
+function msgCupos(dias,n){
+ const con=dias.filter(d=>d.horas.length),pick=con.map(()=>[]);let q=3;
+ for(let v=0;v<3&&q;v++)con.forEach((d,i)=>{if(q&&d.horas[v]!==undefined){pick[i].push(d.horas[v]);q--}});
+ const partes=con.map((d,i)=>pick[i].length?`${DIAS[parse(d.f).getDay()]} ${parse(d.f).getDate()} a las ${unir(pick[i].map(hCorta))}`:'').filter(Boolean);
+ return partes.length?`Hola bella 💕 ${n?'La próxima semana':'Esta semana'} tengo disponible: ${partes.join('; ')}. ¿Cuál te queda mejor?`:'';
+}
+function renderCupos(){
+ const base=num(S.ajustes.turno_cada)||120,svcs=S.servicios.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+ if(!svcs.some(s=>s.id===cupSvc))cupSvc='';
+ $('#cupSvc').innerHTML=`<option value="">Turno normal (${durCorta(base)})</option>`+svcs.map(s=>`<option value="${esc(s.id)}">${esc(s.nombre)} (${durCorta(num(s.duracion)||60)})</option>`).join('');
+ $('#cupSvc').value=cupSvc;
+ const dur=cupSvc?num(serv(cupSvc).duracion)||60:base;
+ /* si esta semana ya no tiene días de atención (fin de semana), se muestra la próxima */
+ const n=cupSem??(semanaCupos(0,dur).length?0:1),dias=semanaCupos(n,dur),total=dias.reduce((a,d)=>a+d.horas.length,0);
+ let prox=null;for(let w=0;w<5&&!prox;w++)prox=semanaCupos(w,dur).find(d=>d.horas.length);
+ $('#cupSum').innerHTML=`Cupos disponibles<small>${n?'Próxima semana':'Esta semana'}: ${total} cupo${total===1?'':'s'} libre${total===1?'':'s'}${prox?` · próximo: ${DIAS[parse(prox.f).getDay()].slice(0,3)} ${parse(prox.f).getDate()}, ${hCorta(prox.horas[0])}`:''}</small>`;
+ document.querySelectorAll('[data-act=cupSem]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===n));
+ $('#cupDias').innerHTML=dias.length?dias.map(d=>{const p=parse(d.f),nom=DIAS[p.getDay()].slice(0,3);
+  return `<div class="cupDia"><b>${d.f===today()?'Hoy':nom[0].toUpperCase()+nom.slice(1)+' '+p.getDate()}</b><div>${d.horas.length?d.horas.map(m=>`<button type="button" class="sm" data-act="cupo" data-id="${d.f} ${pad(Math.floor(m/60))}:${pad(m%60)}">${hCorta(m)}</button>`).join(''):`<span class="muted">${d.noDisp?'No disponible':d.f===today()?'Sin más turnos hoy':'Completo'}</span>`}</div></div>`}).join(''):'<p class="muted">No quedan días de atención esta semana.</p>';
+ const m=msgCupos(dias,n);$('#cupMsgBox').hidden=!m;$('#cupMsg').textContent=m;
+}
+
 /* ---------- Seguimiento ---------- */
 function renderSeguimiento(){
  const t=today();
@@ -960,7 +1023,7 @@ function renderAjustes(){
  $('#equipo').innerHTML=S.admins.map(a=>`<div class="mini">${esc(a.email)}<button class="sm" data-act="delAdmin" data-id="${esc(a.email)}">Quitar</button></div>`).join('');
 }
 
-function render(){if(!dentro)return;guardarCopia();renderAgenda();renderClientas();renderSeguimiento();renderCaja();renderAjustes()}
+function render(){if(!dentro)return;guardarCopia();renderAgenda();renderCupos();renderClientas();renderSeguimiento();renderCaja();renderAjustes()}
 let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,150)};
 
 /* ---------- Diálogos ---------- */
@@ -978,18 +1041,17 @@ function tipoCita(){const b=fC.estado.value==='bloqueo';document.querySelectorAl
 function openCita(x,pre){
  editCita=x||null;$('#citaT').textContent=x?(x.estado==='bloqueo'?'Horario bloqueado':'Editar cita'):'Nueva cita';
  $('#dlCli').innerHTML=S.clientes.map(c=>`<option value="${esc(c.nombre)}"></option>`).join('');
- const c=x?cli(x.cliente_id):pre;fillServ(fC.servicio_id,x?.servicio_id);
+ const c=x?cli(x.cliente_id):pre;fillServ(fC.servicio_id,x?.servicio_id||pre?.servicio);
  /* cita con varios servicios ("A + B"): si todos están en el catálogo, se muestran por separado */
  const ns=String(x?.servicio_nombre||'').split(' + ').map(n=>S.servicios.find(s=>s.nombre===n.trim())),ok=ns.length>1&&ns.every(Boolean)&&ns[0].id===x.servicio_id;
  CEXTRAS.forEach((k,i)=>{fC[k].innerHTML='<option value="">— Ninguno —</option>';fC[k].insertAdjacentHTML('beforeend',fC.servicio_id.innerHTML.replace(/ selected/g,''));fC[k].value=ok&&ns[i+1]?ns[i+1].id:''});citaExtrasVis();
  fC.estado.value=x?.estado||'pendiente';
  fC.cliente.value=x&&x.estado!=='bloqueo'?x.cliente_nombre:(pre?.nombre||'');fC.telefono.value=c?.telefono||'';fC.cumple.value=c?.cumple||'';
- fC.fecha.value=x?.fecha||day;fC.hora.value=x?hh(x.hora):'10:00';
+ fC.fecha.value=x?.fecha||pre?.fecha||day;fC.hora.value=x?hh(x.hora):pre?.hora||'10:00';
  const s=serv(fC.servicio_id.value);fC.precio.value=x?x.precio:(s?.precio??'');fC.duracion.value=x?x.duracion:(s?.duracion||60);precioVar();
  fC.notas.value=x?.notas||'';fC.abono.value=x&&num(x.abono)?x.abono:'';
  $('#citaDel').hidden=!x;disarm($('#citaDel'));tipoCita();checkOverlap();dC.showModal();
 }
-function redondea15(){const v=fC.hora.value;if(!v)return;const m=Math.round(toMin(v)/15)*15%1440;const r=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(r!==v.slice(0,5))fC.hora.value=r}
 function cruce(){
  if(!OCUPA({estado:fC.estado.value}))return null;
  const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);
@@ -1000,7 +1062,8 @@ function cumpleTxt(c){const d=parse(c.cumple);return `🎂 ${esc(nombre1(c.nombr
 function checkCumple(){const n=fC.cliente.value.trim().toLowerCase(),c0=n&&fC.estado.value!=='bloqueo'?S.clientes.find(c=>String(c.nombre).toLowerCase()===n):null,c=n&&fC.estado.value!=='bloqueo'&&(fC.cumple.value||c0?.cumple)?{...(c0||{nombre:fC.cliente.value.trim()}),cumple:fC.cumple.value||c0.cumple}:null,e=$('#citaCumple'),on=cumpleMes(c,fC.fecha.value);e.hidden=!on;e.innerHTML=on?cumpleTxt(c):'';return on?c:null}
 function checkOverlap(){checkCumple();
  const o=cruce();
- $('#citaWarn').textContent=o?`Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (${hh(o.hora)}). Cambia la hora para poder guardar.`:'';
+ const oF=o?toMin(o.hora)+num(o.duracion||60):0;
+ $('#citaWarn').textContent=o?`Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (de ${hh(o.hora)} a ${pad(Math.floor(oF/60)%24)}:${pad(oF%60)}). Cambia la hora o ajusta la duración para poder guardar.`:'';
  const f=$('#citaFuera'),d=fC.fecha.value?new Date(fC.fecha.value+'T12:00').getDay():null,r=d==null?null:(S.ajustes.horario||{})[d];
  let fuera=false;if(fC.hora.value&&d!=null){const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);fuera=!Array.isArray(r)||a<toMin(r[0])||b>toMin(r[1])}
  f.hidden=!fuera||fC.estado.value==='bloqueo';f.textContent=fuera?(Array.isArray(r)?'Fuera del horario normal. Solo tú puedes agendar a esta hora.':`Los ${DIAS[d]} no se atiende en línea. Solo tú puedes agendar este día.`):'';
@@ -1010,12 +1073,11 @@ fC.estado.addEventListener('change',()=>{tipoCita();precioVar()});
 fC.cliente.addEventListener('input',checkCumple);fC.cliente.addEventListener('change',checkCumple);
 function citaServCambio(){citaExtrasVis();const ss=citaServs(),varia=ss.some(s=>!num(s.precio));fC.precio.value=varia?'':ss.reduce((a,s)=>a+num(s.precio),0);fC.duracion.value=ss.reduce((a,s)=>a+(num(s.duracion)||60),0)||60;precioVar();if(varia)fC.precio.focus();checkOverlap()}
 [fC.servicio_id,...CEXTRAS.map(k=>fC[k])].forEach(e=>e.addEventListener('change',citaServCambio));
-fC.hora.addEventListener('change',redondea15);
 ['fecha','hora','duracion','estado'].forEach(k=>fC[k].addEventListener('change',checkOverlap));
 fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c){fC.telefono.value=c.telefono||'';fC.cumple.value=c.cumple||''}checkCumple()});
 fC.cumple.addEventListener('change',checkCumple);
 fC.addEventListener('submit',async e=>{e.preventDefault();
- redondea15();const oc=checkOverlap();const cuC=checkCumple();if(!oc&&cuC)setTimeout(()=>toast(`🎂 ${nombre1(cuC.nombre)} cumple años este mes`),900);if(oc){toast('No se guardó: se cruza con otra cita. Cambia la hora.');$('#citaWarn').scrollIntoView({block:'center'});return}
+ const oc=checkOverlap();const cuC=checkCumple();if(!oc&&cuC)setTimeout(()=>toast(`🎂 ${nombre1(cuC.nombre)} cumple años este mes`),900);if(oc){toast('No se guardó: se cruza con otra cita. Cambia la hora.');$('#citaWarn').scrollIntoView({block:'center'});return}
  const abonoPrev=num(editCita?.abono),abonoNuevo=num(fC.abono.value);
  const base={abono:abonoNuevo,fecha:fC.fecha.value,hora:fC.hora.value,duracion:num(fC.duracion.value)||60,estado:fC.estado.value,notas:fC.notas.value.trim()||null};
  let x;
@@ -1142,6 +1204,8 @@ document.addEventListener('click',async e=>{
   const c=cli(x.cliente_id)||{};$('#descInfo').textContent=`${x.cliente_nombre} · ${x.servicio_nombre} · ${fLarga(x.fecha)} ${hh(x.hora)}`;
   const w=waBtn(c.telefono,msgLiberada(x),'Avisarle por WhatsApp');$('#descActs').innerHTML=`<button value="x">Cerrar</button>${w.replace('btn sm wa','btn wa primary')}`;dD.showModal()}
  else if(act==='citaNueva')openCita();
+ else if(act==='cupSem'){cupSem=+id;renderCupos()}
+ else if(act==='cupo'){const[f,h]=id.split(' ');openCita(null,{fecha:f,hora:h,servicio:cupSvc})}
  else if(act==='editCita')openCita(S.citas.find(x=>x.id===id));
  else if(act==='conf'){const x=S.citas.find(x=>x.id===id);if(x&&await put('citas',{...x,estado:'confirmada'}))toast('Cita confirmada')}
  else if(act==='cobrar'){const x=S.citas.find(x=>x.id===id);if(x)openCobro(x)}
@@ -1250,6 +1314,8 @@ function ndCitas(){const parte=fNd.parte.value;
 const msgReprog=x=>`Hola ${nombre1(x.cliente_nombre)} 💕 te escribimos de IVI Glam Studio. Por un motivo de fuerza mayor no podremos atenderte el ${fLarga(x.fecha)} a las ${hh(x.hora)}. ¡Lo sentimos mucho! ¿Qué día y hora te queda bien para reprogramar tu cita de ${x.servicio_nombre}? 🙏`;
 function ndPintar(){const cs=ndCitas();
  $('#ndCitas').innerHTML=cs.length?`<div class="warn" style="display:block;margin:4px 0 8px">⚠️ Hay ${cs.length} cita${cs.length===1?'':'s'} programada${cs.length===1?'':'s'} en ese horario. Puedes escribirles para reprogramar, o dejarlas como están: no se borran.</div>`+cs.map(x=>{const c=cli(x.cliente_id)||{};return `<div class="mini"><div>${esc(x.cliente_nombre)}<br><span>${esc(x.servicio_nombre)} · ${fCorta(x.fecha)} ${esc(hh(x.hora))}</span></div><div class="acts">${waBtn(c.telefono,msgReprog(x),'Reprogramar')||'<span class="muted" style="font-size:13px">sin teléfono</span>'}</div></div>`}).join(''):''}
+$('#cupSvc').addEventListener('change',e=>{cupSvc=e.target.value;renderCupos()});
+$('#cupCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#cupMsg').textContent);toast('Mensaje copiado')}catch(e){toast('Mantén presionado el mensaje para copiarlo')}});
 $('#noDisp').addEventListener('click',()=>{fNd.reset();fNd.desde.value=day;ndPintar();dNd.showModal()});
 ['desde','parte'].forEach(k=>fNd[k].addEventListener('change',ndPintar));
 fNd.addEventListener('submit',async e=>{e.preventDefault();
