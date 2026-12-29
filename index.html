@@ -841,13 +841,16 @@ function renderAgenda(){
  $('#hoyCaja').innerHTML=`<div class="hr">Entró<b class="pos">${money(hi)}</b></div><div class="hr">Salió<b class="neg">${money(he)}</b></div><div class="hr tot">Saldo<b>${money(hi-he)}</b></div>`;
 }
 
-/* ---------- Cupos disponibles (mismas reglas de turnos que la reserva en línea, sin las 48 h de anticipación) ---------- */
+/* ---------- Cupos disponibles (turnos como la reserva en línea, sin las 48 h; Sebas: las pendientes no ocupan cupo y el sábado siempre se muestra) ---------- */
+const TOMA_CUPO=x=>x.estado==='confirmada'||x.estado==='completada'||x.estado==='bloqueo';
+/* sábado sin horario en Ajustes (apagado en línea): se usa el de entre semana */
+function rangoCupos(f){const H=S.ajustes.horario||{},d=parse(f).getDay();return Array.isArray(H[d])?H[d]:d===6?[5,4,3,2,1].map(i=>H[i]).find(Array.isArray):null}
 let cupSem=null,cupSvc='';
 function horasLibres(f,dur){
- const r=(S.ajustes.horario||{})[parse(f).getDay()];if(!Array.isArray(r))return[];
+ const r=rangoCupos(f);if(!Array.isArray(r))return[];
  const A=S.ajustes,ini=toMin(r[0]),fin=toMin(r[1]),paso=num(A.turno_cada)||120,desc=num(A.descanso??15),ult=A.ultimo_turno?toMin(A.ultimo_turno):fin;
  const ahora=new Date(),limite=f===today()?ahora.getHours()*60+ahora.getMinutes():0;
- const busy=S.citas.filter(x=>x.fecha===f&&OCUPA(x)).map(x=>[toMin(x.hora),toMin(x.hora)+num(x.duracion||60)]).sort((x,y)=>x[0]-y[0]);
+ const busy=S.citas.filter(x=>x.fecha===f&&TOMA_CUPO(x)).map(x=>[toMin(x.hora),toMin(x.hora)+num(x.duracion||60)]).sort((x,y)=>x[0]-y[0]);
  const libre=t=>t>=ini&&t>=limite&&t<=ult&&t+dur<=fin&&!busy.some(([a,b])=>t<b+desc&&a<t+dur+desc);
  const out=new Set();
  for(const an of [ini,...busy.map(([,b])=>b+desc)].filter(t=>t>=ini)){const sig=busy.find(([a])=>a>=an),tope=sig?sig[0]:Infinity;
@@ -860,7 +863,7 @@ const hCorta=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
 const unir=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
 function semanaCupos(n,dur){
  const t=today(),lun=addDays(t,-((parse(t).getDay()+6)%7)+7*n),out=[];
- for(let i=0;i<7;i++){const f=addDays(lun,i),r=(S.ajustes.horario||{})[parse(f).getDay()];
+ for(let i=0;i<7;i++){const f=addDays(lun,i),r=rangoCupos(f);
   if(f<t||!Array.isArray(r))continue;
   out.push({f,horas:horasLibres(f,dur),noDisp:S.citas.some(x=>x.fecha===f&&esNoDisp(x)&&toMin(x.hora)<=toMin(r[0])&&toMin(x.hora)+num(x.duracion)>=toMin(r[1]))})}
  return out;
@@ -885,6 +888,7 @@ function renderCupos(){
  document.querySelectorAll('[data-act=cupSem]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===n));
  $('#cupDias').innerHTML=dias.length?dias.map(d=>{const p=parse(d.f),nom=DIAS[p.getDay()].slice(0,3);
   return `<div class="cupDia"><b>${d.f===today()?'Hoy':nom[0].toUpperCase()+nom.slice(1)+' '+p.getDate()}</b><div>${d.horas.length?d.horas.map(m=>`<button type="button" class="sm" data-act="cupo" data-id="${d.f} ${pad(Math.floor(m/60))}:${pad(m%60)}">${hCorta(m)}</button>`).join(''):`<span class="muted">${d.noDisp?'No disponible':d.f===today()?'Sin más turnos hoy':'Completo'}</span>`}</div></div>`}).join(''):'<p class="muted">No quedan días de atención esta semana.</p>';
+ if(dias.some(d=>parse(d.f).getDay()===6&&!Array.isArray((S.ajustes.horario||{})[6])))$('#cupDias').insertAdjacentHTML('beforeend','<p class="muted" style="margin:8px 0 0;font-size:13px">Sábado: usa el horario de entre semana (en la reserva en línea sigue cerrado).</p>');
  const m=msgCupos(dias,n);$('#cupMsgBox').hidden=!m;$('#cupMsg').textContent=m;
 }
 
@@ -1063,7 +1067,7 @@ function checkCumple(){const n=fC.cliente.value.trim().toLowerCase(),c0=n&&fC.es
 function checkOverlap(){checkCumple();
  const o=cruce();
  const oF=o?toMin(o.hora)+num(o.duracion||60):0;
- $('#citaWarn').textContent=o?`Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (de ${hh(o.hora)} a ${pad(Math.floor(oF/60)%24)}:${pad(oF%60)}). Cambia la hora o ajusta la duración para poder guardar.`:'';
+ $('#citaWarn').textContent=o?`⚠️ Se cruza con ${o.estado==='bloqueo'?'un horario bloqueado':'la cita de '+o.cliente_nombre} (de ${hh(o.hora)} a ${pad(Math.floor(oF/60)%24)}:${pad(oF%60)}). Puedes guardarla igual.`:'';
  const f=$('#citaFuera'),d=fC.fecha.value?new Date(fC.fecha.value+'T12:00').getDay():null,r=d==null?null:(S.ajustes.horario||{})[d];
  let fuera=false;if(fC.hora.value&&d!=null){const a=toMin(fC.hora.value),b=a+num(fC.duracion.value||60);fuera=!Array.isArray(r)||a<toMin(r[0])||b>toMin(r[1])}
  f.hidden=!fuera||fC.estado.value==='bloqueo';f.textContent=fuera?(Array.isArray(r)?'Fuera del horario normal. Solo tú puedes agendar a esta hora.':`Los ${DIAS[d]} no se atiende en línea. Solo tú puedes agendar este día.`):'';
@@ -1077,7 +1081,7 @@ function citaServCambio(){citaExtrasVis();const ss=citaServs(),varia=ss.some(s=>
 fC.cliente.addEventListener('change',()=>{const c=S.clientes.find(c=>c.nombre.toLowerCase()===fC.cliente.value.trim().toLowerCase());if(c){fC.telefono.value=c.telefono||'';fC.cumple.value=c.cumple||''}checkCumple()});
 fC.cumple.addEventListener('change',checkCumple);
 fC.addEventListener('submit',async e=>{e.preventDefault();
- const oc=checkOverlap();const cuC=checkCumple();if(!oc&&cuC)setTimeout(()=>toast(`🎂 ${nombre1(cuC.nombre)} cumple años este mes`),900);if(oc){toast('No se guardó: se cruza con otra cita. Cambia la hora.');$('#citaWarn').scrollIntoView({block:'center'});return}
+ const oc=checkOverlap();const cuC=checkCumple();if(!oc&&cuC)setTimeout(()=>toast(`🎂 ${nombre1(cuC.nombre)} cumple años este mes`),900);if(oc)setTimeout(()=>toast('Guardada. Ojo: se cruza con otra cita'),900);
  const abonoPrev=num(editCita?.abono),abonoNuevo=num(fC.abono.value);
  const base={abono:abonoNuevo,fecha:fC.fecha.value,hora:fC.hora.value,duracion:num(fC.duracion.value)||60,estado:fC.estado.value,notas:fC.notas.value.trim()||null};
  let x;
