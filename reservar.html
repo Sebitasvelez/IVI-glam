@@ -179,7 +179,7 @@ function minutosLibres(f){
   for(let t=an;t<tope&&t<=ult;t+=paso)if(libre(t))out.add(t)}
  return [...out].sort((x,y)=>x-y);
 }
-const FOTOS=[['wispy','wispy'],['hawaiano','hawaiano'],['volumen 3d','volumen-3d'],['4d','pelo-4d'],['retoque','pelo-3du'],['3d u','pelo-3du'],['pelo a pelo','pelo-3du'],['por punto','por-punto'],['lifting','lifting'],['laminado','laminado'],['pigmentaci','pigmentacion'],['depilaci','depilacion']];
+const FOTOS=[['wispy','wispy'],['hawaiano','hawaiano'],['volumen 3d','volumen-3d'],['4d','pelo-4d'],['retoque','pelo-3du'],['3d u','pelo-3du'],['pelo a pelo','pelo-3du'],['por punto','por-punto'],['coreano','lifting-coreano'],['lifting','lifting'],['laminado','laminado'],['pigmentaci','pigmentacion'],['depilaci','depilacion']];
 const foto=n=>{n=String(n||'').toLowerCase();const f=FOTOS.find(([k])=>n.includes(k));return f?`fotos/${f[1]}.jpg`:''};
 function pintarServ(){
  const cats=[...new Set(servs.map(s=>s.categoria))];
